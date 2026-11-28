@@ -2,9 +2,11 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
-## 2.2.4.1 (unreleased)
+## 2.2.4.1
 
 - Shows the running Githubie version at the top of the tray menu.
+- This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
+- Validation: all 1,095 automated tests passed.
 
 ## 2.2.4.0
 
