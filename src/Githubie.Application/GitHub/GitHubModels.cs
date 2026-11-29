@@ -195,7 +195,8 @@ public sealed record GitHubReleaseCreate(
     bool Prerelease,
     IReadOnlyList<string> Assets);
 
-public sealed record GitHubReleaseUpdate(string? Name, string? Body, bool? Draft, bool? Prerelease);
+/// <summary>Release更新内容。<paramref name="TagName"/>を指定すると、既存Releaseをその既存Tagへ付け直します。</summary>
+public sealed record GitHubReleaseUpdate(string? Name, string? Body, bool? Draft, bool? Prerelease, string? TagName = null);
 
 public sealed record GitHubReleaseAssetUpload(long ReleaseId, IReadOnlyList<string> Assets, bool ReplaceExisting);
 

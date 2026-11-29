@@ -25,7 +25,7 @@ function Wait-UserHostReady([scriptblock]$Probe, [int]$TimeoutMilliseconds = 600
     }
 }
 if ($InstallRoot) { $InstallRoot = Resolve-InstallRoot $InstallRoot }
-$expectedVersion = '2.2.4.1'
+$expectedVersion = '2.2.5.0'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 $targetSid = $identity.User.Value
@@ -49,7 +49,7 @@ if (-not $UserSetupOnly) {
     $properties = @{}
     while ($record = $view.Fetch()) { $properties[$record.StringData(1)] = $record.StringData(2) }
     $view.Close()
-    if ($properties.ProductName -ne 'Githubie' -or $properties.ProductVersion -ne '2.2.4' -or
+    if ($properties.ProductName -ne 'Githubie' -or $properties.ProductVersion -ne '2.2.5' -or
         $properties.UpgradeCode -ne '{1A5C995A-0F3A-4A4B-B00D-8D9D9BAA6B57}') { throw 'The package is not the expected Githubie user-host MSI.' }
     $ui = if ($Quiet) { '/qn' } else { '/passive' }
     $arguments = "/i `"$resolvedMsi`" $ui /norestart GITHUBIE_USER_SETUP_PENDING=1 GITHUBIE_TARGET_SID=$targetSid"

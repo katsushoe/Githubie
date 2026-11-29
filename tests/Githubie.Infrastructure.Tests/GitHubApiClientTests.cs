@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Text.Json;
 using FluentAssertions;
 using Githubie.Application.Credentials;
 using Githubie.Application.GitHub;
@@ -673,17 +674,21 @@ public sealed partial class GitHubApiClientTests
         var asset = Path.Combine(root, "Githubie-1.2.0.0-win-x64.zip");
         await File.WriteAllTextAsync(asset, "payload", TestContext.Current.CancellationToken);
         var requests = new List<(HttpMethod Method, string Url)>();
+        string? publishBody = null;
         try
         {
-            var client = CreateCapturingClient((request, _) =>
+            var client = CreateCapturingClient((request, body) =>
             {
                 requests.Add((request.Method, request.RequestUri!.ToString()));
                 if (request.Method == HttpMethod.Get)
-                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                    return IsReleaseList(request) ? Json(HttpStatusCode.OK, "[]") : new HttpResponseMessage(HttpStatusCode.NotFound);
                 if (request.Method == HttpMethod.Post && request.RequestUri.Host == "uploads.github.com")
                     return Json(HttpStatusCode.Created, """{"name":"Githubie-1.2.0.0-win-x64.zip","size":7,"browser_download_url":"https://github.com/o/r/releases/download/v1.2.0.0/a.zip"}""");
                 if (request.Method == HttpMethod.Patch)
+                {
+                    publishBody = body;
                     return Json(HttpStatusCode.OK, ReleaseJson(draft: false));
+                }
                 return Json(HttpStatusCode.Created, ReleaseJson(draft: true));
             });
 
@@ -694,8 +699,13 @@ public sealed partial class GitHubApiClientTests
 
             result.IsSuccess.Should().BeTrue();
             result.Value!.Draft.Should().BeFalse();
+            result.Value.Tag.Should().Be("v1.2.0.0");
             result.Value.Assets.Should().ContainSingle().Which.Name.Should().Be("Githubie-1.2.0.0-win-x64.zip");
-            requests.Select(item => item.Method).Should().Equal(HttpMethod.Get, HttpMethod.Post, HttpMethod.Post, HttpMethod.Patch);
+            requests.Select(item => item.Method).Should().Equal(HttpMethod.Get, HttpMethod.Get, HttpMethod.Post, HttpMethod.Post, HttpMethod.Patch);
+            // 公開PATCHでもTagを明示し、draftのTagが「untagged-…」のまま公開されないようにする。
+            using var publish = JsonDocument.Parse(publishBody!);
+            publish.RootElement.GetProperty("draft").GetBoolean().Should().BeFalse();
+            publish.RootElement.GetProperty("tag_name").GetString().Should().Be("v1.2.0.0");
         }
         finally
         {
@@ -865,10 +875,10 @@ public sealed partial class GitHubApiClientTests
         try
         {
             var client = CreateClient(request => request.Method == HttpMethod.Get
-                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                ? IsReleaseList(request) ? Json(HttpStatusCode.OK, "[]") : new HttpResponseMessage(HttpStatusCode.NotFound)
                 : request.RequestUri!.Host == "uploads.github.com"
                     ? Json(HttpStatusCode.Created, $$"""{"id":20,"name":"{{fileName}}","size":7,"browser_download_url":"https://example.com/a"}""")
-                    : Json(HttpStatusCode.Created, ReleaseJson(draft: true)));
+                    : Json(HttpStatusCode.Created, ReleaseJson(draft: true, tag: "v1")));
 
             var result = await client.CreateReleaseAsync(
                 "repo-id", "owner", "repo", root,
@@ -887,7 +897,235 @@ public sealed partial class GitHubApiClientTests
         Content = new StringContent(json),
     };
 
-    private static string ReleaseJson(bool draft) => $$"""
-        {"id":10,"tag_name":"v1.2.0.0","name":"Githubie 1.2.0.0","draft":{{draft.ToString().ToLowerInvariant()}},"prerelease":false,"html_url":"https://github.com/owner/repo/releases/tag/v1.2.0.0","upload_url":"https://uploads.github.com/repos/owner/repo/releases/10/assets{?name,label}"}
+    private static string ReleaseJson(bool draft, string tag = "v1.2.0.0") => $$"""
+        {"id":10,"tag_name":"{{tag}}","name":"Githubie 1.2.0.0","draft":{{draft.ToString().ToLowerInvariant()}},"prerelease":false,"html_url":"https://github.com/owner/repo/releases/tag/{{tag}}","upload_url":"https://uploads.github.com/repos/owner/repo/releases/10/assets{?name,label}"}
         """;
+
+    private static bool IsReleaseList(HttpRequestMessage request) =>
+        request.RequestUri!.AbsolutePath.EndsWith("/releases", StringComparison.Ordinal);
+
+    [Fact]
+    public async Task CreateReleaseAsync_DraftCreatedAsUntagged_IsRetaggedToRequestedTag()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"githubie-release-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var asset = Path.Combine(root, "a.zip");
+        await File.WriteAllTextAsync(asset, "payload", TestContext.Current.CancellationToken);
+        string? retagBody = null;
+        try
+        {
+            var client = CreateCapturingClient((request, body) =>
+            {
+                if (request.Method == HttpMethod.Get)
+                    return IsReleaseList(request) ? Json(HttpStatusCode.OK, "[]") : new HttpResponseMessage(HttpStatusCode.NotFound);
+                if (request.RequestUri!.Host == "uploads.github.com")
+                    return Json(HttpStatusCode.Created, """{"id":20,"name":"a.zip","size":7,"browser_download_url":"https://example.com/a"}""");
+                if (request.Method == HttpMethod.Patch)
+                {
+                    retagBody = body;
+                    return Json(HttpStatusCode.OK, ReleaseJson(draft: true));
+                }
+                return Json(HttpStatusCode.Created, ReleaseJson(draft: true, tag: "untagged-6295c7f12d279da9cc06"));
+            });
+
+            var result = await client.CreateReleaseAsync(
+                "repo-id", "owner", "repo", root,
+                new GitHubReleaseCreate("v1.2.0.0", "Githubie 1.2.0.0", null, true, false, [asset]),
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.Should().BeTrue();
+            result.Value!.Tag.Should().Be("v1.2.0.0");
+            result.Value.Draft.Should().BeTrue();
+            using var retag = JsonDocument.Parse(retagBody!);
+            retag.RootElement.GetProperty("tag_name").GetString().Should().Be("v1.2.0.0");
+            retag.RootElement.GetProperty("draft").GetBoolean().Should().BeTrue();
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public async Task CreateReleaseAsync_GitHubKeepsUntaggedName_ReturnsTagMismatch()
+    {
+        var client = CreateClient(request => request.Method == HttpMethod.Get
+            ? IsReleaseList(request) ? Json(HttpStatusCode.OK, "[]") : new HttpResponseMessage(HttpStatusCode.NotFound)
+            : Json(HttpStatusCode.OK, ReleaseJson(draft: true, tag: "untagged-6295c7f12d279da9cc06")));
+        var root = Path.Combine(Path.GetTempPath(), $"githubie-release-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var asset = Path.Combine(root, "a.zip");
+        await File.WriteAllTextAsync(asset, "payload", TestContext.Current.CancellationToken);
+        try
+        {
+            var result = await client.CreateReleaseAsync(
+                "repo-id", "owner", "repo", root,
+                new GitHubReleaseCreate("v1.2.0.0", "Githubie 1.2.0.0", null, false, false, [asset]),
+                TestContext.Current.CancellationToken);
+
+            result.Error.Should().Be(GitHubError.ReleaseTagMismatch);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public async Task CreateReleaseAsync_RetryFindsDraftThroughReleaseList_DoesNotCreateDuplicate()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"githubie-release-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var asset = Path.Combine(root, "a.zip");
+        await File.WriteAllTextAsync(asset, "payload", TestContext.Current.CancellationToken);
+        var methods = new List<HttpMethod>();
+        try
+        {
+            var client = CreateClient(request =>
+            {
+                methods.Add(request.Method);
+                if (request.Method != HttpMethod.Get) throw new InvalidOperationException("Release must not be created again.");
+                return IsReleaseList(request)
+                    ? Json(HttpStatusCode.OK, """[{"id":10,"tag_name":"v1","name":"R","draft":true,"prerelease":false,"html_url":"https://example.com/r","upload_url":"https://uploads.github.com/repos/owner/repo/releases/10/assets{?name,label}","assets":[{"id":20,"name":"a.zip","size":7,"browser_download_url":"https://example.com/a"}]}]""")
+                    : new HttpResponseMessage(HttpStatusCode.NotFound);
+            });
+
+            var result = await client.CreateReleaseAsync(
+                "repo-id", "owner", "repo", root,
+                new GitHubReleaseCreate("v1", "R", null, true, false, [asset]), TestContext.Current.CancellationToken);
+
+            result.IsSuccess.Should().BeTrue();
+            result.Value!.Id.Should().Be(10);
+            methods.Should().Equal(HttpMethod.Get, HttpMethod.Get);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateReleaseAsync_WithoutTag_SendsCurrentTagSoDraftKeepsIt()
+    {
+        string? patchBody = null;
+        var client = CreateCapturingClient((request, body) =>
+        {
+            if (request.Method == HttpMethod.Get) return Json(HttpStatusCode.OK, ReleaseJson(draft: true));
+            patchBody = body;
+            return Json(HttpStatusCode.OK, ReleaseJson(draft: false));
+        });
+
+        var result = await client.UpdateReleaseAsync("repo-id", "owner", "repo", 10,
+            new GitHubReleaseUpdate(null, null, false, null), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+        using var patch = JsonDocument.Parse(patchBody!);
+        patch.RootElement.GetProperty("tag_name").GetString().Should().Be("v1.2.0.0");
+        patch.RootElement.GetProperty("draft").GetBoolean().Should().BeFalse();
+        patch.RootElement.TryGetProperty("body", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task UpdateReleaseAsync_CurrentTagIsUntagged_DoesNotSendIt()
+    {
+        string? patchBody = null;
+        var client = CreateCapturingClient((request, body) =>
+        {
+            if (request.Method == HttpMethod.Get) return Json(HttpStatusCode.OK, ReleaseJson(draft: true, tag: "untagged-abc"));
+            patchBody = body;
+            return Json(HttpStatusCode.OK, ReleaseJson(draft: true, tag: "untagged-abc"));
+        });
+
+        var result = await client.UpdateReleaseAsync("repo-id", "owner", "repo", 10,
+            new GitHubReleaseUpdate("R", null, null, null), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+        using var patch = JsonDocument.Parse(patchBody!);
+        patch.RootElement.TryGetProperty("tag_name", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task UpdateReleaseAsync_RetagSendsTagAndVerifiesResponse()
+    {
+        string? patchBody = null;
+        var client = CreateCapturingClient((request, body) =>
+        {
+            patchBody = body;
+            return Json(HttpStatusCode.OK, ReleaseJson(draft: false, tag: "v3.2.11.0"));
+        });
+
+        var result = await client.UpdateReleaseAsync("repo-id", "owner", "repo", 10,
+            new GitHubReleaseUpdate(null, null, null, null, "v3.2.11.0"), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.Tag.Should().Be("v3.2.11.0");
+        using var patch = JsonDocument.Parse(patchBody!);
+        patch.RootElement.GetProperty("tag_name").GetString().Should().Be("v3.2.11.0");
+    }
+
+    [Fact]
+    public async Task UpdateReleaseAsync_GitHubIgnoresRetag_ReturnsTagMismatch()
+    {
+        var client = CreateClient(_ => Json(HttpStatusCode.OK, ReleaseJson(draft: false, tag: "untagged-6295c7f12d279da9cc06")));
+
+        var result = await client.UpdateReleaseAsync("repo-id", "owner", "repo", 10,
+            new GitHubReleaseUpdate(null, null, null, null, "v3.2.11.0"), TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(GitHubError.ReleaseTagMismatch);
+    }
+
+    [Fact]
+    public async Task UpdateReleaseAsync_JapaneseBody_IsSentAsUtf8WithoutLoss()
+    {
+        const string body = "## 未署名のインストーラーについて\n\"引用\" ✅";
+        string? patchBody = null;
+        string? charset = null;
+        var client = CreateCapturingClient((request, captured) =>
+        {
+            if (request.Method == HttpMethod.Get) return Json(HttpStatusCode.OK, ReleaseJson(draft: false));
+            patchBody = captured;
+            charset = request.Content!.Headers.ContentType?.CharSet;
+            return Json(HttpStatusCode.OK, ReleaseJson(draft: false));
+        });
+
+        var result = await client.UpdateReleaseAsync("repo-id", "owner", "repo", 10,
+            new GitHubReleaseUpdate(null, body, null, null), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+        charset.Should().BeEquivalentTo("utf-8");
+        using var patch = JsonDocument.Parse(patchBody!);
+        patch.RootElement.GetProperty("body").GetString().Should().Be(body);
+    }
+
+    [Fact]
+    public async Task UploadReleaseAssetsAsync_RefreshesDraftById()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"githubie-release-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var asset = Path.Combine(root, "b.zip");
+        await File.WriteAllTextAsync(asset, "payload", TestContext.Current.CancellationToken);
+        var paths = new List<string>();
+        try
+        {
+            var client = CreateClient(request =>
+            {
+                paths.Add(request.RequestUri!.AbsolutePath);
+                return request.Method == HttpMethod.Post
+                    ? Json(HttpStatusCode.Created, """{"id":21,"name":"b.zip","size":7,"browser_download_url":"https://example.com/b"}""")
+                    : Json(HttpStatusCode.OK, ReleaseJson(draft: true));
+            });
+
+            var result = await client.UploadReleaseAssetsAsync(
+                "repo-id", "owner", "repo", root, new GitHubReleaseAssetUpload(10, [asset], false),
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.Should().BeTrue();
+            paths.Last().Should().Be("/repos/owner/repo/releases/10");
+            paths.Should().NotContain(path => path.Contains("/releases/tags/", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
 }

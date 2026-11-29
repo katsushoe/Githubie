@@ -388,15 +388,50 @@ public sealed partial class GitHubApiClient(HttpClient httpClient, IApiTokenStor
         string repositoryId, string owner, string repo, long releaseId, GitHubReleaseUpdate request, CancellationToken cancellationToken)
     {
         if (releaseId <= 0) return GitHubResult<GitHubReleaseInfo>.Failure(GitHubError.ReleaseNotFound);
+        // GitHubはdraft Releaseをtag_nameなしでPATCHすると、Tagを「untagged-…」へ置き換え、公開時にその名前の
+        // Tagを既定branchへ作成することがある。Tag未指定時は現在のTagを明示して送り、Tagを保持する。
+        var tagName = request.TagName;
+        if (tagName is null)
+        {
+            var current = await GetReleaseByIdAsync(repositoryId, owner, repo, releaseId, cancellationToken);
+            if (!current.IsSuccess) return GitHubResult<GitHubReleaseInfo>.FailureFrom(current);
+            if (!IsUntaggedName(current.Value!.TagName)) tagName = current.Value.TagName;
+        }
+        var updated = await PatchReleaseAsync(repositoryId, owner, repo, releaseId, request with { TagName = tagName }, cancellationToken);
+        if (!updated.IsSuccess) return GitHubResult<GitHubReleaseInfo>.FailureFrom(updated);
+        if (tagName is not null && !string.Equals(updated.Value!.TagName, tagName, StringComparison.Ordinal))
+            return GitHubResult<GitHubReleaseInfo>.Failure(GitHubError.ReleaseTagMismatch);
+        return GitHubResult<GitHubReleaseInfo>.Success(ToReleaseInfo(updated.Value!));
+    }
+
+    private async Task<GitHubResult<ReleaseResponse>> GetReleaseByIdAsync(
+        string repositoryId, string owner, string repo, long releaseId, CancellationToken cancellationToken)
+    {
         var response = await SendAsync(
-            repositoryId, HttpMethod.Patch, $"repos/{owner}/{repo}/releases/{releaseId}", null, cancellationToken,
-            jsonBody: request, notFoundError: GitHubError.ReleaseNotFound);
-        if (!response.IsSuccess) return GitHubResult<GitHubReleaseInfo>.FailureFrom(response);
+            repositoryId, HttpMethod.Get, $"repos/{owner}/{repo}/releases/{releaseId}", null, cancellationToken,
+            notFoundError: GitHubError.ReleaseNotFound);
+        if (!response.IsSuccess) return GitHubResult<ReleaseResponse>.FailureFrom(response);
         var release = await ReadAsync<ReleaseResponse>(response.Value!, cancellationToken);
         return IsValidRelease(release)
-            ? GitHubResult<GitHubReleaseInfo>.Success(ToReleaseInfo(release!))
-            : GitHubResult<GitHubReleaseInfo>.Failure(GitHubError.InvalidResponse);
+            ? GitHubResult<ReleaseResponse>.Success(release!)
+            : GitHubResult<ReleaseResponse>.Failure(GitHubError.InvalidResponse);
     }
+
+    private async Task<GitHubResult<ReleaseResponse>> PatchReleaseAsync(
+        string repositoryId, string owner, string repo, long releaseId, object payload, CancellationToken cancellationToken)
+    {
+        var response = await SendAsync(
+            repositoryId, HttpMethod.Patch, $"repos/{owner}/{repo}/releases/{releaseId}", null, cancellationToken,
+            jsonBody: payload, notFoundError: GitHubError.ReleaseNotFound);
+        if (!response.IsSuccess) return GitHubResult<ReleaseResponse>.FailureFrom(response);
+        var release = await ReadAsync<ReleaseResponse>(response.Value!, cancellationToken);
+        return IsValidRelease(release)
+            ? GitHubResult<ReleaseResponse>.Success(release!)
+            : GitHubResult<ReleaseResponse>.Failure(GitHubError.InvalidResponse);
+    }
+
+    private static bool IsUntaggedName(string? tagName) =>
+        tagName is null || tagName.StartsWith("untagged-", StringComparison.Ordinal);
 
     public async Task<GitHubResult<bool>> DeleteReleaseAsync(
         string repositoryId, string owner, string repo, long releaseId, CancellationToken cancellationToken)
@@ -440,7 +475,11 @@ public sealed partial class GitHubApiClient(HttpClient httpClient, IApiTokenStor
             if (!upload.IsSuccess) return GitHubResult<GitHubReleaseInfo>.FailureFrom(upload);
         }
 
-        return await GetReleaseAsync(repositoryId, owner, repo, release!.TagName!, cancellationToken);
+        // draft ReleaseはTag名による取得（releases/tags）では見つからないため、IDで取得し直す。
+        var refreshed = await GetReleaseByIdAsync(repositoryId, owner, repo, request.ReleaseId, cancellationToken);
+        return refreshed.IsSuccess
+            ? GitHubResult<GitHubReleaseInfo>.Success(ToReleaseInfo(refreshed.Value!))
+            : GitHubResult<GitHubReleaseInfo>.FailureFrom(refreshed);
     }
 
     public async Task<GitHubResult<GitHubReleaseInfo>> CreateReleaseAsync(
@@ -470,6 +509,22 @@ public sealed partial class GitHubApiClient(HttpClient httpClient, IApiTokenStor
         {
             return GitHubResult<GitHubReleaseInfo>.FailureFrom(existingResponse);
         }
+        else
+        {
+            // releases/tagsはdraftを返さないため、再試行時は一覧から同じTagのdraftを探して重複作成を防ぐ。
+            var listed = await GetAllPagesAsync<ReleaseResponse>(repositoryId, $"repos/{owner}/{repo}/releases", cancellationToken);
+            if (!listed.IsSuccess) return GitHubResult<GitHubReleaseInfo>.FailureFrom(listed);
+            var drafts = listed.Value!.Where(item => item is not null && item.Draft &&
+                string.Equals(item.TagName, request.Tag, StringComparison.Ordinal)).Take(2).ToArray();
+            if (drafts.Length > 1) return GitHubResult<GitHubReleaseInfo>.Failure(GitHubError.ReleaseAlreadyExists);
+            if (drafts.Length == 1)
+            {
+                release = drafts[0];
+                if (!IsValidRelease(release)) return GitHubResult<GitHubReleaseInfo>.Failure(GitHubError.InvalidResponse);
+                if (!string.Equals(release.Name, request.Name, StringComparison.Ordinal) || release.Prerelease != request.Prerelease)
+                    return GitHubResult<GitHubReleaseInfo>.Failure(GitHubError.ReleaseAlreadyExists);
+            }
+        }
 
         if (release is null)
         {
@@ -480,6 +535,17 @@ public sealed partial class GitHubApiClient(HttpClient httpClient, IApiTokenStor
             if (!created.IsSuccess) return GitHubResult<GitHubReleaseInfo>.FailureFrom(created);
             release = await ReadAsync<ReleaseResponse>(created.Value!, cancellationToken);
             if (!IsValidRelease(release)) return GitHubResult<GitHubReleaseInfo>.Failure(GitHubError.InvalidResponse);
+        }
+
+        if (!string.Equals(release!.TagName, request.Tag, StringComparison.Ordinal))
+        {
+            // GitHubがdraftを指定Tagへ結び付けなかった場合は、既存Tagを明示して付け直す。
+            var retagged = await PatchReleaseAsync(repositoryId, owner, repo, release.Id,
+                new PublishReleaseRequest(true, request.Tag), cancellationToken);
+            if (!retagged.IsSuccess) return GitHubResult<GitHubReleaseInfo>.FailureFrom(retagged);
+            if (!string.Equals(retagged.Value!.TagName, request.Tag, StringComparison.Ordinal))
+                return GitHubResult<GitHubReleaseInfo>.Failure(GitHubError.ReleaseTagMismatch);
+            release = retagged.Value with { Assets = release.Assets };
         }
 
         var uploadedAssets = release!.Assets?.Select(asset =>
@@ -495,13 +561,12 @@ public sealed partial class GitHubApiClient(HttpClient httpClient, IApiTokenStor
 
         if (!request.Draft)
         {
-            var publish = await SendAsync(
-                repositoryId, HttpMethod.Patch, $"repos/{owner}/{repo}/releases/{release!.Id}", null, cancellationToken,
-                jsonBody: new PublishReleaseRequest(false));
-            if (!publish.IsSuccess) return GitHubResult<GitHubReleaseInfo>.FailureFrom(publish);
-            var published = await ReadAsync<ReleaseResponse>(publish.Value!, cancellationToken);
-            if (!IsValidRelease(published)) return GitHubResult<GitHubReleaseInfo>.Failure(GitHubError.InvalidResponse);
-            release = published;
+            var published = await PatchReleaseAsync(repositoryId, owner, repo, release!.Id,
+                new PublishReleaseRequest(false, request.Tag), cancellationToken);
+            if (!published.IsSuccess) return GitHubResult<GitHubReleaseInfo>.FailureFrom(published);
+            if (!string.Equals(published.Value!.TagName, request.Tag, StringComparison.Ordinal))
+                return GitHubResult<GitHubReleaseInfo>.Failure(GitHubError.ReleaseTagMismatch);
+            release = published.Value;
         }
 
         return GitHubResult<GitHubReleaseInfo>.Success(new(
@@ -979,7 +1044,7 @@ public sealed partial class GitHubApiClient(HttpClient httpClient, IApiTokenStor
         bool Draft,
         bool Prerelease);
 
-    private sealed record PublishReleaseRequest(bool Draft);
+    private sealed record PublishReleaseRequest(bool Draft, [property: JsonPropertyName("tag_name")] string TagName);
 
     private sealed record ReleaseResponse(
         long Id,

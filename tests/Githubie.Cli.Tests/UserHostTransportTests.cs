@@ -96,6 +96,64 @@ public sealed class UserHostTransportTests
         parsed.RootElement.GetProperty("error").GetProperty("code").GetInt32().Should().Be(-32800);
     }
 
+    [Fact]
+    public async Task StandardInputReader_DecodesUtf8JapaneseRegardlessOfConsoleCodePage()
+    {
+        const string request = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"arguments\":{\"body\":\"## 未署名のインストーラーについて\\n\\\"引用\\\" ✅\"}}}";
+        using var reader = UserHostStdioBridge.CreateStandardInputReader(new MemoryStream(Encoding.UTF8.GetBytes(request + "\n")));
+
+        (await reader.ReadLineAsync(TestContext.Current.CancellationToken)).Should().Be(request);
+    }
+
+    [Fact]
+    public async Task StdioBridge_ForwardsJapaneseBodyUnchangedToTheHost()
+    {
+        const string body = "## 未署名のインストーラーについて\n\"引用\" ✅";
+        string? forwardedBody = null;
+        using var factory = new Factory(async (request, cancellationToken) =>
+        {
+            using var document = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(cancellationToken));
+            forwardedBody = document.RootElement.GetProperty("params").GetProperty("arguments").GetProperty("body").GetString();
+            return JsonResponse("{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"ok\":true}}");
+        });
+        var line = JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 7, method = "tools/call", @params = new { name = "github_release_update", arguments = new { body } } },
+            new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        using var standardInput = UserHostStdioBridge.CreateStandardInputReader(new MemoryStream(Encoding.UTF8.GetBytes(line + "\n")));
+        var input = new QueuedReader();
+        input.Add((await standardInput.ReadLineAsync(TestContext.Current.CancellationToken))!);
+        using var output = new CompletingWriter(input);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+
+        (await UserHostStdioBridge.RunAsync(Connection, new UserHostMcpClient(factory), input, output, timeout.Token)).Should().Be(0);
+
+        forwardedBody.Should().Be(body);
+    }
+
+    [Fact]
+    public async Task StdioBridge_MalformedLineReturnsParseErrorAndKeepsServingLaterRequests()
+    {
+        using var factory = new Factory((_, _) => Task.FromResult(JsonResponse("{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"ok\":true}}")));
+        var input = new QueuedReader();
+        input.Add("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"body\":\"unterminated}");
+        input.Add("[1,2]");
+        input.Add("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}");
+        using var output = new CompletingWriter(input, lines: 3);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+
+        (await UserHostStdioBridge.RunAsync(Connection, new UserHostMcpClient(factory), input, output, timeout.Token)).Should().Be(0);
+
+        var replies = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(reply => JsonDocument.Parse(reply).RootElement).ToArray();
+        replies.Should().HaveCount(3);
+        replies[0].GetProperty("error").GetProperty("code").GetInt32().Should().Be(-32700);
+        replies[0].GetProperty("id").ValueKind.Should().Be(JsonValueKind.Null);
+        replies[1].GetProperty("error").GetProperty("code").GetInt32().Should().Be(-32600);
+        replies[2].GetProperty("id").GetInt32().Should().Be(3);
+        replies[2].GetProperty("result").GetProperty("ok").GetBoolean().Should().BeTrue();
+    }
+
     private static HttpResponseMessage JsonResponse(string body) => new(HttpStatusCode.OK)
     { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
@@ -181,12 +239,14 @@ public sealed class UserHostTransportTests
             return null;
         }
     }
-    private sealed class CompletingWriter(QueuedReader input) : StringWriter
+    private sealed class CompletingWriter(QueuedReader input, int lines = 1) : StringWriter
     {
+        private int _written;
+
         public override Task WriteLineAsync(string? value)
         {
             WriteLine(value);
-            input.Complete();
+            if (Interlocked.Increment(ref _written) >= lines) input.Complete();
             return Task.CompletedTask;
         }
     }

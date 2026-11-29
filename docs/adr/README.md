@@ -55,3 +55,4 @@ ADRs are written in English. Public guides are maintained in English with Japane
 | [0049](0049-desktop-settings-and-startup-updates.md) | Desktop settings and signed MSI startup updates |
 | [0050](0050-local-branch-merge.md) | Explicit local merge into the current branch without push; conflicts abort unchanged unless every path is resolved |
 | [0051](0051-tray-server-lifecycle.md) | Independent tray Server start/stop, readiness LED and embedded H icon |
+| [0052](0052-utf8-stdio-and-explicit-release-tags.md) | UTF-8 stdio bridge with JSON-RPC parse errors; release PATCHes always send the tag and retag only to existing allowed tags |

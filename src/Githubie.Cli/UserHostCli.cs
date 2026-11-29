@@ -94,7 +94,11 @@ internal static class UserHostCli
                 .Services.BuildServiceProvider();
             var transport = new UserHostMcpClient(transportServices.GetRequiredService<IHttpClientFactory>(),
                 () => new UserHostConnectionStore(layout.DataDirectory).Read(profiles.ReadIdentity()));
-            if (args is ["mcp", "stdio"]) return await UserHostStdioBridge.RunAsync(connection, transport, Console.In, output, cancellationToken);
+            if (args is ["mcp", "stdio"])
+            {
+                using var standardInput = UserHostStdioBridge.CreateStandardInputReader(Console.OpenStandardInput());
+                return await UserHostStdioBridge.RunAsync(connection, transport, standardInput, output, cancellationToken);
+            }
             var control = args switch
             {
                 ["host", "status"] or ["status"] or ["doctor"] => ("status", (string?)null),
