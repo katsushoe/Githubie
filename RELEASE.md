@@ -8,6 +8,7 @@
 - Adds `tag_name` to `github_release_update` to reattach an existing release to an existing tag. The tag must satisfy the tag policy and exist on GitHub.
 - PATCHing a draft release without `tag_name` can make GitHub replace its tag with `untagged-…` and create that tag on the default branch when published. Release creation, publication and updates now always send the tag, retag a newly created draft whose tag differs, and return `release_tag_mismatch` when GitHub still reports another tag.
 - `github_release_create` retries find an existing draft through the release list instead of creating a duplicate, and `github_release_asset_upload` refreshes the release by ID so drafts work.
+- `scripts\Build-Msi.ps1` removes the WiX intermediate directory and builds the installer without incremental reuse. It previously could ship an MSI linked by an earlier build (with an older version or payload). The script now also fails if the MSI was not written by the current run or its ProductName/ProductVersion differ from the requested values.
 
 - Shows the running Githubie version at the top of the tray menu.
 - This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
