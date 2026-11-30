@@ -2,6 +2,16 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 2.2.5.0
+
+- `githubie mcp stdio`／`githubiemcp stdio` が標準入力をUTF-8として読むようにしました。これまでは日本語Windowsでコンソールの入力コードページ（932）で読んでいたため、日本語などASCII以外の文字を含む引数（Release本文、PRの本文・コメント、commitメッセージ、選択commitのpatchなど）でJSONが壊れ、中継が終了して `Connection closed` になっていました。解析できない行や形式の誤った要求にはJSON-RPCのエラー応答を返し、中継は続行します。
+- `github_release_update` に `tag_name` を追加し、既存Releaseを既存Tagへ付け直せるようにしました。付け直し先はTag Policyに合い、GitHub上に存在するTagに限ります。
+- draft Releaseを `tag_name` なしでPATCHすると、GitHubがTagを `untagged-…` に置き換え、公開時にその名前のTagを既定branchへ作ることがあります。Releaseの作成・公開・更新では常にTagを明示して送り、作成直後にTagが指定と違えば付け直し、それでも一致しなければ `release_tag_mismatch` を返します。
+- `github_release_create` の再試行時に、draftを一覧から探して重複作成しないようにしました。`github_release_asset_upload` はdraftでも成果物追加後のReleaseをIDで取得し直します。
+- `scripts\Build-Msi.ps1` がWiXの中間出力ディレクトリを削除し、増分ビルドを使わずにMSIを作るようにしました。これまでは以前のビルドで作られたMSI（古い版や古い内容）をそのまま出力することがありました。今回の実行で書かれていないMSIや、ProductName・ProductVersionが指定と違うMSIはエラーにします。
+- この版のMSIは未署名です。起動時の自動更新では適用されないため、更新するにはMSIを手動で導入してください。
+- 自動テストは全1,111件に合格しました。
+
 ## 2.2.4.1
 
 - タスクトレイのメニュー先頭に、実行中のGithubieのバージョンを表示します。

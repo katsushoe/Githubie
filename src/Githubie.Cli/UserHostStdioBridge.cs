@@ -8,6 +8,16 @@ namespace Githubie.Cli;
 /// <summary>JSON-RPCのID・通知・キャンセルを保ったまま、現在セッションのHTTPホストへ中継します。</summary>
 internal static class UserHostStdioBridge
 {
+    private const int MaximumRequestBytes = 1_048_576;
+
+    /// <summary>
+    /// 標準入力をUTF-8として読むReaderを作ります。<see cref="Console.In"/>はコンソールの入力コードページ
+    /// （日本語Windowsでは932）で復号するため、MCPクライアントが送るUTF-8のJSONが文字化けします。
+    /// </summary>
+    public static TextReader CreateStandardInputReader(Stream standardInput) =>
+        new StreamReader(standardInput, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: false);
+
     public static async Task<int> RunAsync(UserHostConnection connection, UserHostMcpClient client,
         TextReader input, TextWriter output, CancellationToken cancellationToken)
     {
@@ -27,10 +37,30 @@ internal static class UserHostStdioBridge
             while ((line = await input.ReadLineAsync(lifetime.Token)) is not null)
             {
                 if (line.Length == 0) continue;
-                if (Encoding.UTF8.GetByteCount(line) > 1_048_576) throw new IOException("MCP request is too large.");
-                using var document = JsonDocument.Parse(line);
+                if (Encoding.UTF8.GetByteCount(line) > MaximumRequestBytes)
+                {
+                    await Emit(Error(null, -32600, "MCP request is too large."));
+                    continue;
+                }
+                JsonDocument document;
+                try { document = JsonDocument.Parse(line); }
+                catch (JsonException)
+                {
+                    // 解析できない行で中継全体を終了させず、JSON-RPCの解析エラーを返して次の行を待ちます。
+                    await Emit(Error(null, -32700, "Parse error: the request is not valid UTF-8 JSON."));
+                    continue;
+                }
+                using var ownedDocument = document;
                 var root = document.RootElement;
-                var method = root.GetProperty("method").GetString();
+                if (root.ValueKind != JsonValueKind.Object
+                    || !root.TryGetProperty("method", out var methodElement) || methodElement.ValueKind != JsonValueKind.String)
+                {
+                    var invalidId = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("id", out var invalidIdElement)
+                        ? invalidIdElement.Clone() : (JsonElement?)null;
+                    await Emit(Error(invalidId, -32600, "Invalid request: a string method is required."));
+                    continue;
+                }
+                var method = methodElement.GetString();
                 if (method == "notifications/cancelled")
                 {
                     if (root.TryGetProperty("params", out var parameters) && parameters.TryGetProperty("requestId", out var cancelled)

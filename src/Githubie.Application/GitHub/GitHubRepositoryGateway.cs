@@ -605,6 +605,14 @@ public sealed class GitHubRepositoryGateway(
         var resolved = Resolve(repository);
         if (resolved.Error is not null) return GitHubResult<GitHubReleaseInfo>.Failure(resolved.Error.Value);
         var options = resolved.Options!;
+        if (request.TagName is not null)
+        {
+            // 付け直し先は、Tag Policyに合う既存Tagだけに限る。存在しないTagをGitHubに作らせない。
+            var tagPolicy = options.ToPolicy(repository).ValidateTag(request.TagName, options.TagTargetBranch);
+            if (!tagPolicy.IsAllowed) return GitHubResult<GitHubReleaseInfo>.Failure(MapPolicyError(tagPolicy.ErrorCode!.Value));
+            var tag = await _apiClient.GetTagAsync(repository, options.GitHubOwner, options.GitHubRepo, request.TagName, cancellationToken);
+            if (!tag.IsSuccess) return GitHubResult<GitHubReleaseInfo>.FailureFrom(tag);
+        }
         return await _apiClient.UpdateReleaseAsync(repository, options.GitHubOwner, options.GitHubRepo, releaseId, request, cancellationToken);
     }
 

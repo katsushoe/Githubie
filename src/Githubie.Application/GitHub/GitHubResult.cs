@@ -102,6 +102,7 @@ public enum GitHubError
 
     ReleaseAlreadyExists,
     ReleaseNotFound,
+    ReleaseTagMismatch,
     ReleaseNotDraft,
     ReleaseAssetInvalid,
     ReleaseAssetNotFound,

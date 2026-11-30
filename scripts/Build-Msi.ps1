@@ -1,6 +1,6 @@
 ﻿param(
-    [string]$DisplayVersion = '2.2.4.1',
-    [string]$ProductVersion = '2.2.4',
+    [string]$DisplayVersion = '2.2.5.0',
+    [string]$ProductVersion = '2.2.5',
     [string]$RuntimeIdentifier = 'win-x64',
     [switch]$NoRestore
 )
@@ -79,11 +79,39 @@ foreach ($target in $serverDeps.targets.PSObject.Properties) {
     }
 }
 
-dotnet build $installerProject -c Release --nologo --no-restore -p:DisplayVersion=$DisplayVersion -p:ProductVersion=$ProductVersion -p:PublishDir=$publishDirectory -p:OutputPath=$outputDirectory
+# WiX links the MSI in its intermediate directory and copies it to OutputPath. Its incremental check does not
+# track the published payload or the version properties, so a stale MSI from an earlier build could be reused.
+# Remove the intermediate directory and disable incremental build so every run links a new package.
+$installerProjectDirectory = [IO.Path]::GetFullPath((Split-Path -Parent $installerProject))
+$intermediateDirectory = [IO.Path]::GetFullPath((Join-Path $installerProjectDirectory 'obj\x64\Release'))
+if (-not $intermediateDirectory.StartsWith("$installerProjectDirectory\obj\", [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Refusing to remove an intermediate directory outside the installer project: $intermediateDirectory"
+}
+if (Test-Path -LiteralPath $intermediateDirectory) { Remove-Item -LiteralPath $intermediateDirectory -Recurse -Force }
+
+$buildStartedUtc = [DateTime]::UtcNow
+dotnet build $installerProject -c Release --nologo --no-restore --no-incremental -p:DisplayVersion=$DisplayVersion -p:ProductVersion=$ProductVersion -p:PublishDir=$publishDirectory -p:OutputPath=$outputDirectory
 if ($LASTEXITCODE -ne 0) { throw 'MSI build failed.' }
 
 $msiPath = Join-Path $outputDirectory "Githubie-$DisplayVersion-win-x64.msi"
 if (-not (Test-Path -LiteralPath $msiPath)) { throw "MSI was not created: $msiPath" }
+if ((Get-Item -LiteralPath $msiPath).LastWriteTimeUtc -lt $buildStartedUtc.AddSeconds(-2)) {
+    throw "MSI was not rebuilt by this run: $msiPath"
+}
+
+# Confirm the package identity, so an MSI linked with other version properties is never shipped.
+$windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
+$database = $windowsInstaller.OpenDatabase($msiPath, 0)
+$view = $database.OpenView('SELECT `Property`, `Value` FROM `Property`')
+$view.Execute()
+$msiProperties = @{}
+while ($record = $view.Fetch()) { $msiProperties[$record.StringData(1)] = $record.StringData(2) }
+$view.Close()
+[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)
+[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($database)
+if ($msiProperties.ProductName -ne 'Githubie' -or $msiProperties.ProductVersion -ne $ProductVersion) {
+    throw "MSI identity mismatch: ProductName=$($msiProperties.ProductName) ProductVersion=$($msiProperties.ProductVersion), expected Githubie $ProductVersion"
+}
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-UserHost.ps1') -Destination $outputDirectory
 $hash = Get-FileHash -Algorithm SHA256 -LiteralPath $msiPath
 $hashLine = "$($hash.Hash)  $([IO.Path]::GetFileName($msiPath))"

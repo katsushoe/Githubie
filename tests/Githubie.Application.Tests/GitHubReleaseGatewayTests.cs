@@ -56,6 +56,47 @@ public sealed class GitHubReleaseGatewayTests
     }
 
     [Fact]
+    public async Task UpdateReleaseAsync_RetagToExistingAllowedTag_DelegatesToApi()
+    {
+        var request = new GitHubReleaseUpdate(null, null, null, null, "v1.2.0.0");
+        _api.GetTagAsync(Repository, "owner", "repo", "v1.2.0.0", Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<GitHubTagInfo>.Success(new("v1.2.0.0", Sha, null, null, null)));
+        _api.UpdateReleaseAsync(Repository, "owner", "repo", 42, request, Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<GitHubReleaseInfo>.Success(new(42, "v1.2.0.0", "Release", false, false, "https://example.com", [])));
+
+        var result = await _gateway.UpdateReleaseAsync(Repository, 42, request, TestContext.Current.CancellationToken);
+
+        result.Value!.Tag.Should().Be("v1.2.0.0");
+    }
+
+    [Fact]
+    public async Task UpdateReleaseAsync_RetagToMissingTag_RejectsBeforeUpdate()
+    {
+        _api.GetTagAsync(Repository, "owner", "repo", "v1.2.0.0", Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<GitHubTagInfo>.Failure(GitHubError.TagNotFound));
+
+        var result = await _gateway.UpdateReleaseAsync(Repository, 42,
+            new GitHubReleaseUpdate(null, null, null, null, "v1.2.0.0"), TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(GitHubError.TagNotFound);
+        await _api.DidNotReceive().UpdateReleaseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<long>(), Arg.Any<GitHubReleaseUpdate>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateReleaseAsync_RetagOutsideTagPolicy_RejectsWithoutApiCalls()
+    {
+        var result = await _gateway.UpdateReleaseAsync(Repository, 42,
+            new GitHubReleaseUpdate(null, null, null, null, "untagged-5d88043e7213ab939f7b"), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeFalse();
+        await _api.DidNotReceive().GetTagAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _api.DidNotReceive().UpdateReleaseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<long>(), Arg.Any<GitHubReleaseUpdate>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task DeleteDraftReleaseAsync_DraftWithMatchingId_DeletesRelease()
     {
         _api.ListReleasesAsync(Repository, "owner", "repo", Arg.Any<CancellationToken>())

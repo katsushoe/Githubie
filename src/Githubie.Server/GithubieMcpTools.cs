@@ -829,7 +829,7 @@ public sealed class GithubieMcpTools(
     }
 
     [McpServerTool(Name = "github_release_update", Destructive = true, UseStructuredContent = true)]
-    [Description("Release名、本文、draft、prereleaseを更新します。")]
+    [Description("Release名、本文、draft、prereleaseを更新し、tag_name指定時は既存Tagへ付け直します。")]
     public async Task<GithubieToolResult<GitHubReleaseInfo>> UpdateReleaseAsync(
         [Description("Githubie内部のRepository ID")] string repository,
         [Description("Release ID")] long release_id,
@@ -837,10 +837,11 @@ public sealed class GithubieMcpTools(
         [Description("Release本文。変更しない場合はnull")] string? body,
         [Description("Draft。変更しない場合はnull")] bool? draft,
         [Description("Pre-release。変更しない場合はnull")] bool? prerelease,
-        CancellationToken cancellationToken)
+        [Description("付け直し先の既存Tag名。Tag Policyに合う既存Tagだけ指定できます。変更しない場合はnull")] string? tag_name = null,
+        CancellationToken cancellationToken = default)
     {
         var result = await gitHubGateway.UpdateReleaseAsync(
-            repository, release_id, new GitHubReleaseUpdate(name, body, draft, prerelease), cancellationToken);
+            repository, release_id, new GitHubReleaseUpdate(name, body, draft, prerelease, tag_name), cancellationToken);
         return GithubieToolResultMapper.Map("release_update", repository, result);
     }
 
@@ -912,8 +913,9 @@ public sealed class GithubieMcpTools(
             release = await gitHubGateway.UploadReleaseAssetsAsync(repository,
                 new GitHubReleaseAssetUpload(current.Value!.Id, [artifact_path], true), cancellationToken);
         if (!release.IsSuccess) return GithubieToolResultMapper.Map("release_publish", repository, release);
+        // 公開時もTagを明示し、draftのTagが「untagged-…」へ置き換わったまま公開されないようにする。
         var result = await gitHubGateway.UpdateReleaseAsync(repository, current.Value!.Id,
-            new GitHubReleaseUpdate(null, notes, false, null), cancellationToken);
+            new GitHubReleaseUpdate(null, notes, false, null, tag), cancellationToken);
         return GithubieToolResultMapper.Map("release_publish", repository, result);
     }
 
