@@ -2,7 +2,7 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
-## 2.2.5.1
+## 2.2.6.0
 
 - `github_tag_delete` で、GitHubがdraft ReleaseのTagを置き換えた際に自動で作る仮Tag（`untagged-`と小文字16進20桁）を削除できるようにしました。`tag_pattern` に合うTagの扱いは従来どおりです。公開済みReleaseが使っている仮Tagは `tag_in_use_by_release` で拒否します。Tag作成の規則は変わりません。ADR 0053を参照してください。
 - この版のMSIは未署名です。起動時の自動更新では適用されないため、更新するにはMSIを手動で導入してください。
