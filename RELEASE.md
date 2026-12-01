@@ -2,7 +2,11 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
-## 2.2.6.0
+## 2.2.6.0 (unreleased)
+
+- Same functionality as 2.2.5.1; only the version number differs. It is installed locally and will be published together with the next change.
+
+## 2.2.5.1
 
 - `github_tag_delete` can delete GitHub placeholder tags (`untagged-` followed by 20 lowercase hex digits) that GitHub created when it replaced a draft release's tag. Tags matching `tag_pattern` are handled as before. A placeholder tag used by a published release is rejected with `tag_in_use_by_release`. Tag creation rules are unchanged. See ADR 0053.
 - This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
