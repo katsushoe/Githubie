@@ -127,4 +127,76 @@ public sealed class GitHubReleaseGatewayTests
         await _api.DidNotReceive().DeleteReleaseAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
     }
+
+    private const string PlaceholderTag = "untagged-5d88043e7213ab939f7b";
+
+    [Fact]
+    public async Task DeleteTagAsync_GitHubPlaceholderTagUsedOnlyByDraft_DeletesTag()
+    {
+        _api.ListReleasesAsync(Repository, "owner", "repo", Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<IReadOnlyList<GitHubReleaseInfo>>.Success(
+                [new(42, PlaceholderTag, "Release", true, false, "https://example.com", [])]));
+        _api.DeleteTagAsync(Repository, "owner", "repo", PlaceholderTag, Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<bool>.Success(true));
+
+        var result = await _gateway.DeleteTagAsync(Repository, PlaceholderTag, TestContext.Current.CancellationToken);
+
+        result.Value.Should().BeTrue();
+        await _api.Received(1).DeleteTagAsync(Repository, "owner", "repo", PlaceholderTag, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DeleteTagAsync_GitHubPlaceholderTagUsedByPublishedRelease_RejectsBeforeDelete()
+    {
+        _api.ListReleasesAsync(Repository, "owner", "repo", Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<IReadOnlyList<GitHubReleaseInfo>>.Success(
+                [new(42, PlaceholderTag, "Release", false, false, "https://example.com", [])]));
+
+        var result = await _gateway.DeleteTagAsync(Repository, PlaceholderTag, TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(GitHubError.TagInUseByRelease);
+        await _api.DidNotReceive().DeleteTagAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DeleteTagAsync_ReleaseListFails_RejectsBeforeDelete()
+    {
+        _api.ListReleasesAsync(Repository, "owner", "repo", Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<IReadOnlyList<GitHubReleaseInfo>>.Failure(GitHubError.NetworkError));
+
+        var result = await _gateway.DeleteTagAsync(Repository, PlaceholderTag, TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(GitHubError.NetworkError);
+        await _api.DidNotReceive().DeleteTagAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("release-1")]
+    [InlineData("untagged-5D88043E7213AB939F7B")]
+    [InlineData("untagged-5d88043e7213ab939f7")]
+    public async Task DeleteTagAsync_TagOutsidePolicyAndPlaceholderForm_RejectsWithoutApiCalls(string tag)
+    {
+        var result = await _gateway.DeleteTagAsync(Repository, tag, TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(GitHubError.TagInvalid);
+        await _api.DidNotReceive().ListReleasesAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _api.DidNotReceive().DeleteTagAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DeleteTagAsync_PolicyTag_DeletesWithoutReleaseCheck()
+    {
+        _api.DeleteTagAsync(Repository, "owner", "repo", "v1.2.0.0", Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<bool>.Success(true));
+
+        var result = await _gateway.DeleteTagAsync(Repository, "v1.2.0.0", TestContext.Current.CancellationToken);
+
+        result.Value.Should().BeTrue();
+        await _api.DidNotReceive().ListReleasesAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
 }

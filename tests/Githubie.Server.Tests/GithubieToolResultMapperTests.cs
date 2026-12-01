@@ -188,6 +188,7 @@ public sealed class GithubieToolResultMapperTests
         [GitHubError.TagSourceInvalid] = "tag_source_invalid",
         [GitHubError.TagSourceNotFound] = "tag_source_not_found",
         [GitHubError.TagDeleteFailed] = "tag_delete_failed",
+        [GitHubError.TagInUseByRelease] = "tag_in_use_by_release",
         [GitHubError.ReleaseAlreadyExists] = "release_already_exists",
         [GitHubError.ReleaseNotFound] = "release_not_found",
         [GitHubError.ReleaseTagMismatch] = "release_tag_mismatch",

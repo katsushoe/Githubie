@@ -105,6 +105,7 @@ MCP Toolの`error.code`一覧と、原因・対処法を記載する。エラー
 | `pull_request_review_invalid` | Review本文が65,536文字超、または変更要求の本文が空 | 有効な本文を指定する。変更要求では本文を省略しない |
 | `tag_not_found` | `github_tag_get`で指定したTagがGitHub上に存在しない | Tag名を確認する（`github_tag_list`） |
 | `tag_invalid` | Tag名が`tag_pattern`に一致しない | 命名規則（既定は`^v[0-9]+\.[0-9]+\.[0-9]+.*$`）に沿ったTag名にする |
+| `tag_in_use_by_release` | 削除しようとしたGitHubの仮Tag（`untagged-…`）を公開済みReleaseが使っている | 先に`github_release_update`の`tag_name`でReleaseを正しいTagへ付け直してから削除する |
 | `tag_already_exists` | 同名Tagが既に存在する | 別のTag名にするか、既存Tagを確認する。削除が必要なら`github_tag_delete`を使う |
 | `release_not_found` | 指定したTagまたはRelease IDが存在しない | `github_release_list`で確認する |
 | `release_already_exists` | 同じTagに別のReleaseまたは公開済みReleaseがある | 既存Releaseを取得し、更新または成果物追加Toolを使う |

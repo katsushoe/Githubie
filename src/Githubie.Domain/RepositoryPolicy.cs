@@ -70,6 +70,29 @@ public sealed record RepositoryPolicy(
             ? PolicyResult.Allowed()
             : PolicyResult.Denied(PolicyErrorCode.TagInvalid);
     }
+
+    /// <summary>
+    /// 削除するTag名と対象ブランチを検証します。
+    /// Tag Policyに合うTagに加え、GitHubが自動生成した仮Tag（<c>untagged-</c>と16進20桁）を許可します。
+    /// 作成時の検証（<see cref="ValidateTag"/>）は緩めません。
+    /// </summary>
+    public PolicyResult ValidateTagDeletion(string tag, string targetBranch)
+    {
+        var result = ValidateTag(tag, targetBranch);
+        if (result.IsAllowed || result.ErrorCode != PolicyErrorCode.TagInvalid)
+        {
+            return result;
+        }
+
+        return IsGitHubPlaceholderTag(tag) ? PolicyResult.Allowed() : result;
+    }
+
+    /// <summary>
+    /// GitHubがdraft Releaseの更新時などに自動生成する仮Tag名かを判定します。
+    /// </summary>
+    public static bool IsGitHubPlaceholderTag(string tag) =>
+        !string.IsNullOrEmpty(tag)
+        && Regex.IsMatch(tag, "^untagged-[0-9a-f]{20}$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 }
 
 /// <summary>

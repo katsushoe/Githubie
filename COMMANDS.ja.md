@@ -177,7 +177,7 @@ Tool名は`github_`を接頭辞とする（`get_version`と`list_projects`のみ
 | `github_pr_review_approve` | `repository`, `pull_request_number`, `body?` | 開いているPRを承認。Review本文は任意 |
 | `github_pr_review_request_changes` | `repository`, `pull_request_number`, `body` | 開いているPRへ変更を要求。Review本文は必須 |
 | `github_tag_create` | `repository`, `tag`, `source`, `message?` | 明示したbranchまたは完全commit SHAへAnnotated Tagを作成してGitHubへ公開し、同じTag objectをLocal Tag refへ永続化 |
-| `github_tag_delete` | `repository`, `tag` | Policyに適合するTagを削除。存在しない場合は`tag_not_found` |
+| `github_tag_delete` | `repository`, `tag` | Policyに適合するTag、またはGitHubが自動生成した仮Tag（`untagged-`と小文字16進20桁）を削除。仮Tagは公開済みReleaseが使っていれば`tag_in_use_by_release`で拒否。存在しない場合は`tag_not_found` |
 | `github_tag_push` | `repository`, `tag` | 既存のPolicy適合Lightweight／Annotated Local Tagを1件だけ明示的にpush。全Tagのpushや競合Remote Tagの上書きはしない |
 | `github_release_create` | `repository`, `tag`, `name`, `body?`, `draft`, `prerelease`, `assets` | 一致するdraftを再利用し、未登録成果物を追加後、全件成功時だけ公開 |
 | `github_release_draft_delete` | `repository`, `release_id` | IDが一致するdraft Releaseだけを削除し、公開済みReleaseとTagは保持 |

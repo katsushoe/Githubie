@@ -420,6 +420,7 @@ public static class GithubieToolResultMapper
         GitHubError.TagAlreadyExists => new("tag_already_exists", "Tag already exists."),
         GitHubError.TagTargetNotAllowed => new("tag_target_not_allowed", "Tag target branch is not allowed."),
         GitHubError.TagDeleteFailed => new("tag_delete_failed", "Tag could not be deleted."),
+        GitHubError.TagInUseByRelease => new("tag_in_use_by_release", "A published release uses this tag; it was not deleted."),
         GitHubError.ReleaseAlreadyExists => new("release_already_exists", "A release already exists for the tag."),
         GitHubError.ReleaseNotFound => new("release_not_found", "Release was not found."),
         GitHubError.ReleaseTagMismatch => new("release_tag_mismatch", "GitHub did not attach the release to the requested tag."),

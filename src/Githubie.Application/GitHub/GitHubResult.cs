@@ -99,6 +99,7 @@ public enum GitHubError
     TagSourceInvalid,
     TagSourceNotFound,
     TagDeleteFailed,
+    TagInUseByRelease,
 
     ReleaseAlreadyExists,
     ReleaseNotFound,
