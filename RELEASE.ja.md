@@ -2,6 +2,10 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 未公開
+
+- `github_tag_delete` で、GitHubがdraft ReleaseのTagを置き換えた際に自動で作る仮Tag（`untagged-`と小文字16進20桁）を削除できるようにしました。`tag_pattern` に合うTagの扱いは従来どおりです。公開済みReleaseが使っている仮Tagは `tag_in_use_by_release` で拒否します。Tag作成の規則は変わりません。ADR 0053を参照してください。
+
 ## 2.2.5.0
 
 - `githubie mcp stdio`／`githubiemcp stdio` が標準入力をUTF-8として読むようにしました。これまでは日本語Windowsでコンソールの入力コードページ（932）で読んでいたため、日本語などASCII以外の文字を含む引数（Release本文、PRの本文・コメント、commitメッセージ、選択commitのpatchなど）でJSONが壊れ、中継が終了して `Connection closed` になっていました。解析できない行や形式の誤った要求にはJSON-RPCのエラー応答を返し、中継は続行します。

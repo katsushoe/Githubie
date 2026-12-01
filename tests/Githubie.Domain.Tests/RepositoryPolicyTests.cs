@@ -119,4 +119,45 @@ public sealed class RepositoryPolicyTests
             result.ErrorCode.Should().Be(PolicyErrorCode.TagInvalid);
         }
     }
+
+    [Theory]
+    [InlineData("v1.0.0", true)]
+    [InlineData("untagged-5d88043e7213ab939f7b", true)]
+    [InlineData("untagged-5D88043E7213AB939F7B", false)]
+    [InlineData("untagged-5d88043e7213ab939f7", false)]
+    [InlineData("untagged-5d88043e7213ab939f7b0", false)]
+    [InlineData("xuntagged-5d88043e7213ab939f7b", false)]
+    [InlineData("release-1", false)]
+    public void ValidateTagDeletion_AllowsPolicyTagsAndGitHubPlaceholderTags(string tag, bool expectedAllowed)
+    {
+        var policy = CreatePolicy();
+
+        var result = policy.ValidateTagDeletion(tag, "main");
+
+        result.IsAllowed.Should().Be(expectedAllowed);
+        if (!expectedAllowed)
+        {
+            result.ErrorCode.Should().Be(PolicyErrorCode.TagInvalid);
+        }
+    }
+
+    [Fact]
+    public void ValidateTagDeletion_NonMainTarget_KeepsTargetDenial()
+    {
+        var policy = CreatePolicy();
+
+        var result = policy.ValidateTagDeletion("untagged-5d88043e7213ab939f7b", "develop");
+
+        result.ErrorCode.Should().Be(PolicyErrorCode.TagTargetNotAllowed);
+    }
+
+    [Fact]
+    public void ValidateTag_GitHubPlaceholderTag_RemainsDeniedForCreation()
+    {
+        var policy = CreatePolicy();
+
+        var result = policy.ValidateTag("untagged-5d88043e7213ab939f7b", "main");
+
+        result.ErrorCode.Should().Be(PolicyErrorCode.TagInvalid);
+    }
 }

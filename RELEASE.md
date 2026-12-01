@@ -2,6 +2,10 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## Unreleased
+
+- `github_tag_delete` can delete GitHub placeholder tags (`untagged-` followed by 20 lowercase hex digits) that GitHub created when it replaced a draft release's tag. Tags matching `tag_pattern` are handled as before. A placeholder tag used by a published release is rejected with `tag_in_use_by_release`. Tag creation rules are unchanged. See ADR 0053.
+
 ## 2.2.5.0
 
 - `githubie mcp stdio` and `githubiemcp stdio` now read standard input as UTF-8. On Japanese Windows they previously decoded it with the console input code page (932), so arguments containing non-ASCII text (release bodies, pull request bodies and comments, commit messages, selected-commit patches and so on) corrupted the JSON, ended the bridge and surfaced as `Connection closed`. Lines that cannot be parsed and malformed requests now receive a JSON-RPC error and the bridge keeps running.

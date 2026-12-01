@@ -77,6 +77,7 @@ The following Service paths, direct token input and installation procedures desc
 | `pull_request_comment_invalid` | Supply a non-empty comment body of at most 65,536 characters. |
 | `pull_request_review_invalid` | Supply a review body of at most 65,536 characters; change requests require a non-empty body. |
 | `tag_invalid` / `tag_already_exists` / `tag_target_not_allowed` | Check `tag_pattern`, uniqueness, and the configured release target branch. |
+| `tag_in_use_by_release` | A published release uses the GitHub placeholder tag (`untagged-…`) you tried to delete. Retag the release with `github_release_update` `tag_name` first, then delete the tag. |
 | `release_not_found` | Verify the tag or Release ID with `github_release_list`. |
 | `release_already_exists` | Inspect the existing Release; only a matching draft can be resumed by `github_release_create`. |
 | `release_asset_already_exists` | Retry without that file or explicitly set `replace_existing=true`. |

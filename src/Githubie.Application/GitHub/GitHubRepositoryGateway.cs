@@ -578,8 +578,16 @@ public sealed class GitHubRepositoryGateway(
         var resolved = Resolve(repository);
         if (resolved.Error is not null) return GitHubResult<bool>.Failure(resolved.Error.Value);
         var options = resolved.Options!;
-        var policy = options.ToPolicy(repository).ValidateTag(tag, options.TagTargetBranch);
+        var policy = options.ToPolicy(repository).ValidateTagDeletion(tag, options.TagTargetBranch);
         if (!policy.IsAllowed) return GitHubResult<bool>.Failure(MapPolicyError(policy.ErrorCode!.Value));
+        if (Domain.RepositoryPolicy.IsGitHubPlaceholderTag(tag))
+        {
+            // GitHubの仮TagはTag Policy外の例外として許可するため、公開済みReleaseが使っていないことを確認してから削除します。
+            var releases = await _apiClient.ListReleasesAsync(repository, options.GitHubOwner, options.GitHubRepo, cancellationToken);
+            if (!releases.IsSuccess) return GitHubResult<bool>.FailureFrom(releases);
+            if (releases.Value!.Any(release => !release.Draft && string.Equals(release.Tag, tag, StringComparison.Ordinal)))
+                return GitHubResult<bool>.Failure(GitHubError.TagInUseByRelease);
+        }
         return await _apiClient.DeleteTagAsync(repository, options.GitHubOwner, options.GitHubRepo, tag, cancellationToken);
     }
 
