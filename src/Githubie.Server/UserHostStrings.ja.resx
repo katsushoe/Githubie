@@ -31,4 +31,8 @@
   <data name="UpdateCancelled" xml:space="preserve"><value>更新はキャンセルされました。</value></data>
   <data name="UpdateRejected" xml:space="preserve"><value>更新パッケージを検証できませんでした。</value></data>
   <data name="UpdateFailed" xml:space="preserve"><value>更新を完了できませんでした。</value></data>
+  <data name="TrayStopped" xml:space="preserve"><value>Githubie - サーバー停止</value></data>
+  <data name="TrayStarting" xml:space="preserve"><value>Githubie - サーバー起動中</value></data>
+  <data name="TrayRunning" xml:space="preserve"><value>Githubie - サーバー稼働中</value></data>
+  <data name="TrayStopping" xml:space="preserve"><value>Githubie - サーバー停止処理中</value></data>
 </root>

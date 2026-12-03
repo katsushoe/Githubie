@@ -9,8 +9,9 @@ internal sealed partial class UserHostTrayContext : ApplicationContext
     private readonly Action _restart;
     private readonly Func<Task> _startServer;
     private readonly Func<Task> _stopServer;
-    private readonly Bitmap _serverOn = CreateStatusLed(Color.LimeGreen);
-    private readonly Bitmap _serverOff = CreateStatusLed(Color.FromArgb(64, 64, 64));
+    private readonly Bitmap _serverOn = UserHostStatusLed.CreateMenuImage(UserHostStatusLed.Running);
+    private readonly Bitmap _serverOff = UserHostStatusLed.CreateMenuImage(UserHostStatusLed.Stopped);
+    private readonly UserHostTrayIcons _trayIcons = new(Githubie.Desktop.ApplicationIcon.Tray);
     private StartupUpdater? _updater;
     private UserHostSettingsForm? _settings;
     private UserHostAboutForm? _about;
@@ -103,19 +104,11 @@ internal sealed partial class UserHostTrayContext : ApplicationContext
         serverStatusMenu.Image = _hostReady ? _serverOn : _serverOff;
         serverStatusMenu.AccessibleDescription = _hostReady ? "ON" : "OFF";
         serverStatusMenu.ToolTipText = serverStatusMenu.AccessibleDescription;
+        trayIcon.Icon = _trayIcons.For(state);
+        trayIcon.Text = UserHostApplication.Text("Tray" + state);
         serverStartMenu.Enabled = state == UserHostServerState.Stopped && !_lifetime.IsCancellationRequested;
         serverStopMenu.Enabled = state is UserHostServerState.Starting or UserHostServerState.Running;
         SetStatus(_updateStatus);
-    }
-
-    private static Bitmap CreateStatusLed(Color color)
-    {
-        var image = new Bitmap(16, 16);
-        using var graphics = Graphics.FromImage(image);
-        graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        using var brush = new SolidBrush(color);
-        graphics.FillEllipse(brush, 2, 2, 12, 12);
-        return image;
     }
 
     private async void ServerStartClicked(object? sender, EventArgs args) => await _startServer();

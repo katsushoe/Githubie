@@ -2,6 +2,12 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 2.2.6.0
+
+- トレイアイコンの右下に、サーバーの状態を示す丸いランプを表示します。HTTPサーバーの稼働中は緑、停止・起動中・停止処理中はグレーです。色はItoguruma・Moyai・Kotodamaと共通で、「Server → 状態」のLEDも同じ緑とグレーに揃えました。ツールチップに状態（例: `Githubie - サーバー稼働中`）を表示します。ADR 0054を参照してください。
+- この版のMSIは未署名です。起動時の自動更新では適用されないため、更新するにはMSIを手動で導入してください。
+- 検証: 自動テスト1,140件すべてに合格しました。
+
 ## 2.2.5.1
 
 - `github_tag_delete` で、GitHubがdraft ReleaseのTagを置き換えた際に自動で作る仮Tag（`untagged-`と小文字16進20桁）を削除できるようにしました。`tag_pattern` に合うTagの扱いは従来どおりです。公開済みReleaseが使っている仮Tagは `tag_in_use_by_release` で拒否します。Tag作成の規則は変わりません。ADR 0053を参照してください。

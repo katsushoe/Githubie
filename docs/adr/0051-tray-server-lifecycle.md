@@ -6,7 +6,7 @@ Accepted, 2026-11-26.
 
 ## Context
 
-The user requested a Server submenu with a green/dark-gray status LED and Start/Stop commands. Previously the tray exited whenever the HTTP host stopped, which prevented starting the server again from the tray.
+The user requested a Server submenu with a green/dark-gray status LED and Start/Stop commands. ADR 0054 later changed the LED to the shared green/gray colors and added the same lamp to the tray icon. Previously the tray exited whenever the HTTP host stopped, which prevented starting the server again from the tray.
 
 ## Decision
 

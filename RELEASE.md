@@ -2,6 +2,12 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 2.2.6.0
+
+- The tray icon shows the server state as a round lamp at its bottom-right corner: green while the HTTP server is running and gray while it is stopped, starting or stopping. The colors match Itoguruma, Moyai and Kotodama, and the Server > Status LED now uses the same green and gray. The tooltip shows the state, for example `Githubie - Server running`. See ADR 0054.
+- This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
+- Validation: all 1,140 automated tests passed.
+
 ## 2.2.5.1
 
 - `github_tag_delete` can delete GitHub placeholder tags (`untagged-` followed by 20 lowercase hex digits) that GitHub created when it replaced a draft release's tag. Tags matching `tag_pattern` are handled as before. A placeholder tag used by a published release is rejected with `tag_in_use_by_release`. Tag creation rules are unchanged. See ADR 0053.

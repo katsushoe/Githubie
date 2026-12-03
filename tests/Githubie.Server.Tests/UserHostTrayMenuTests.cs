@@ -10,10 +10,13 @@ namespace Githubie.Server.Tests;
 public sealed class UserHostTrayMenuTests
 {
     [Theory]
-    [InlineData("ja-JP", "状態", "起動", "終了")]
-    [InlineData("en-US", "Status", "Start", "Stop")]
+    [InlineData("ja-JP", "状態", "起動", "終了",
+        "Githubie - サーバー停止", "Githubie - サーバー起動中", "Githubie - サーバー稼働中", "Githubie - サーバー停止処理中")]
+    [InlineData("en-US", "Status", "Start", "Stop",
+        "Githubie - Server stopped", "Githubie - Server starting", "Githubie - Server running", "Githubie - Server stopping")]
     public async Task ServerMenu_ReflectsReadinessAndDisablesUnavailableCommands(
-        string culture, string status, string start, string stop)
+        string culture, string status, string start, string stop,
+        string trayStopped, string trayStarting, string trayRunning, string trayStopping)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -36,24 +39,28 @@ public sealed class UserHostTrayMenuTests
                 Assert.True(startItem.Enabled);
                 Assert.False(stopItem.Enabled);
                 Assert.Equal("OFF", indicator.AccessibleDescription);
-                Assert.Equal(Color.FromArgb(64, 64, 64).ToArgb(), ((Bitmap)indicator.Image!).GetPixel(8, 8).ToArgb());
+                Assert.Equal(UserHostStatusLed.Stopped.ToArgb(), ((Bitmap)indicator.Image!).GetPixel(8, 8).ToArgb());
+                AssertTray(context, UserHostServerState.Stopped, trayStopped);
 
                 context.SetServerState(UserHostServerState.Starting);
                 Assert.False(startItem.Enabled);
                 Assert.True(stopItem.Enabled);
                 Assert.Equal("OFF", indicator.AccessibleDescription);
+                AssertTray(context, UserHostServerState.Starting, trayStarting);
 
                 context.SetServerState(UserHostServerState.Running);
                 Assert.False(startItem.Enabled);
                 Assert.True(stopItem.Enabled);
                 Assert.True(indicator.Enabled);
                 Assert.Equal("ON", indicator.AccessibleDescription);
-                Assert.Equal(Color.LimeGreen.ToArgb(), ((Bitmap)indicator.Image!).GetPixel(8, 8).ToArgb());
+                Assert.Equal(UserHostStatusLed.Running.ToArgb(), ((Bitmap)indicator.Image!).GetPixel(8, 8).ToArgb());
+                AssertTray(context, UserHostServerState.Running, trayRunning);
 
                 context.SetServerState(UserHostServerState.Stopping);
                 Assert.False(startItem.Enabled);
                 Assert.False(stopItem.Enabled);
                 Assert.Equal("OFF", indicator.AccessibleDescription);
+                AssertTray(context, UserHostServerState.Stopping, trayStopping);
                 completion.SetResult();
             }
             catch (Exception exception) { completion.SetException(exception); }
@@ -61,5 +68,15 @@ public sealed class UserHostTrayMenuTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         await completion.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+    }
+
+    private static void AssertTray(UserHostTrayContext context, UserHostServerState state, string text)
+    {
+        var tray = Assert.IsType<NotifyIcon>(typeof(UserHostTrayContext)
+            .GetField("trayIcon", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(context));
+        var icons = Assert.IsType<UserHostTrayIcons>(typeof(UserHostTrayContext)
+            .GetField("_trayIcons", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(context));
+        Assert.Same(icons.For(state), tray.Icon);
+        Assert.Equal(text, tray.Text);
     }
 }
