@@ -4,7 +4,7 @@
 
 ## 2.2.6.0 (unreleased)
 
-- Same functionality as 2.2.5.1; only the version number differs. It is installed locally and will be published together with the next change.
+- The tray icon shows the server state as a round lamp at its bottom-right corner: green while the HTTP server is running and gray while it is stopped, starting or stopping. The colors match Itoguruma, Moyai and Kotodama, and the Server > Status LED now uses the same green and gray. The tooltip shows the state, for example `Githubie - Server running`. See ADR 0054.
 
 ## 2.2.5.1
 

@@ -24,6 +24,7 @@ partial class UserHostTrayContext
             components?.Dispose();
             _serverOn.Dispose();
             _serverOff.Dispose();
+            _trayIcons.Dispose();
         }
         base.Dispose(disposing);
     }

@@ -31,4 +31,8 @@
   <data name="UpdateCancelled" xml:space="preserve"><value>The update was cancelled.</value></data>
   <data name="UpdateRejected" xml:space="preserve"><value>The update package could not be verified.</value></data>
   <data name="UpdateFailed" xml:space="preserve"><value>The update could not be completed.</value></data>
+  <data name="TrayStopped" xml:space="preserve"><value>Githubie - Server stopped</value></data>
+  <data name="TrayStarting" xml:space="preserve"><value>Githubie - Server starting</value></data>
+  <data name="TrayRunning" xml:space="preserve"><value>Githubie - Server running</value></data>
+  <data name="TrayStopping" xml:space="preserve"><value>Githubie - Server stopping</value></data>
 </root>
