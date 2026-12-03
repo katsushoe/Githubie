@@ -2,9 +2,11 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
-## 2.2.6.0 (unreleased)
+## 2.2.6.0
 
 - The tray icon shows the server state as a round lamp at its bottom-right corner: green while the HTTP server is running and gray while it is stopped, starting or stopping. The colors match Itoguruma, Moyai and Kotodama, and the Server > Status LED now uses the same green and gray. The tooltip shows the state, for example `Githubie - Server running`. See ADR 0054.
+- This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
+- Validation: all 1,140 automated tests passed.
 
 ## 2.2.5.1
 
