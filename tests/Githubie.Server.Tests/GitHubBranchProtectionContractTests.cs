@@ -78,6 +78,25 @@ public sealed class GitHubBranchProtectionContractTests
     }
 
     [Fact]
+    public async Task Audit_KeepsGithubieMissingFieldDiagnosticForCreate()
+    {
+        var inner = Substitute.For<IGitHubBranchProtectionGateway>();
+        var audit = Substitute.For<IGithubieAuditLogger>();
+        inner.UpdateAsync("sample", "main", Arg.Any<GitHubBranchProtectionEdit>(), true, Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<GitHubBranchProtectionMutation>.Failure(GitHubError.BranchProtectionInvalidInput,
+                "Creating a new protection rule requires explicit values for: require_pull_request, enforce_admins."));
+        var wrapper = new AuditedGitHubBranchProtectionGateway(inner, audit);
+
+        var result = await wrapper.UpdateAsync("sample", "main", new(AllowForcePushes: false), true, TestContext.Current.CancellationToken);
+
+        var response = GithubieToolResultMapper.Map("branch_protection_update", "sample", result);
+        response.Error!.Code.Should().Be("branch_protection_invalid_input");
+        response.Error.Outcome.Should().Be("not_executed");
+        response.Error.Diagnostic.Should().Contain("require_pull_request").And.Contain("enforce_admins");
+        audit.Received(1).Write(Arg.Is<GithubieAuditEvent>(entry => entry.Diagnostic == null));
+    }
+
+    [Fact]
     public void UnknownMutation_IsNeverMarkedRetryable()
     {
         var result = GithubieToolResultMapper.Map("branch_protection_update", "sample",

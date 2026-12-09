@@ -19,6 +19,9 @@ public sealed class AuditedGitHubBranchProtectionGateway(
     public Task<GitHubResult<GitHubBranchProtectionMutation>> DeleteAsync(string repository, string branch, CancellationToken cancellationToken) =>
         RunAsync("github_branch_protection_delete", repository, branch, () => inner.DeleteAsync(repository, branch, cancellationToken));
 
+    private static bool HasInternalDiagnostic(GitHubError? error) =>
+        error is GitHubError.BranchProtectionInvalidInput or GitHubError.BranchProtectionResultUnknown;
+
     private static string Fingerprint(string value) =>
         "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value ?? string.Empty)));
 
@@ -29,7 +32,8 @@ public sealed class AuditedGitHubBranchProtectionGateway(
         {
             var result = await action();
             // この操作では外部のエラー本文を応答・監査へ中継しません。
-            if (!result.IsSuccess) result = result with { Diagnostic = null };
+            // Githubie自身が固定文と引数名だけで組み立てる診断（不足項目・結果不一致）は応答へ残します。
+            if (!result.IsSuccess && !HasInternalDiagnostic(result.Error)) result = result with { Diagnostic = null };
             if (!result.IsSuccess && result.CorrelationId is null) result = result with { CorrelationId = Guid.NewGuid().ToString("N") };
             audit.Write(new GithubieAuditEvent("mcp", tool, Fingerprint(repository), Fingerprint(branch), null, null,
                 result.IsSuccess ? "success" : "failure", timer.ElapsedMilliseconds,

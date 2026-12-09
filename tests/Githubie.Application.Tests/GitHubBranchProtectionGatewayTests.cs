@@ -136,7 +136,8 @@ public sealed class GitHubBranchProtectionGatewayTests
         _backend.Prepare(null, Arg.Any<GitHubBranchProtectionEdit>())
             .Returns(GitHubResult<GitHubBranchProtectionPlan>.Success(new(null, new JsonObject { ["enforce_admins"] = true }, null)));
 
-        var result = await _gateway.UpdateAsync("sample", "main", new(EnforceAdmins: true), true, TestContext.Current.CancellationToken);
+        var result = await _gateway.UpdateAsync("sample", "main", new(RequirePullRequest: false, AllowForcePushes: false,
+            AllowDeletions: false, EnforceAdmins: true, RequireStatusChecks: false), true, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
         await _api.Received(2).GetBranchAsync("sample", "owner", "repo", "main", Arg.Any<CancellationToken>());
@@ -155,14 +156,55 @@ public sealed class GitHubBranchProtectionGatewayTests
     }
 
     [Fact]
-    public async Task Delete_UnsupportedPolicy_DoesNotAskOrDelete()
+    public async Task Delete_UnrepresentablePolicy_ShowsRawRuleWithoutUrlsAndDeletesAfterApproval()
+    {
+        var raw = new JsonObject
+        {
+            ["url"] = "https://api.example.invalid/rule",
+            ["required_signatures"] = new JsonObject { ["url"] = "https://api.example.invalid/sig", ["enabled"] = true },
+        };
+        _backend.ReadAsync("sample", "owner", "repo", "main", Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<GitHubBranchProtectionSnapshot>.Success(new("main", false, null, raw)));
+
+        var result = await _gateway.DeleteAsync("sample", "main", TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+        await _prompt.Received(1).RequestApprovalAsync(Arg.Is<ApprovalPromptRequest>(request =>
+            request.Details.Any(detail => detail.StartsWith("Before: ", StringComparison.Ordinal)
+                && detail.Contains("required_signatures", StringComparison.Ordinal)
+                && !detail.Contains("example.invalid", StringComparison.Ordinal))), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        await _backend.Received(1).DeleteAsync("sample", "owner", "repo", "main", Arg.Any<CancellationToken>());
+        raw["url"]!.GetValue<string>().Should().Be("https://api.example.invalid/rule");
+    }
+
+    [Fact]
+    public async Task Delete_UnrepresentablePolicy_WhenDenied_DoesNotDelete()
     {
         _backend.ReadAsync("sample", "owner", "repo", "main", Arg.Any<CancellationToken>())
             .Returns(GitHubResult<GitHubBranchProtectionSnapshot>.Success(_state with { CanUpdate = false, Policy = null }));
+        _prompt.RequestApprovalAsync(Arg.Any<ApprovalPromptRequest>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(ApprovalPromptOutcome.Denied());
         var result = await _gateway.DeleteAsync("sample", "main", TestContext.Current.CancellationToken);
-        result.Error.Should().Be(GitHubError.BranchProtectionUnsupportedPolicy);
-        await _prompt.DidNotReceive().RequestApprovalAsync(Arg.Any<ApprovalPromptRequest>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        result.Error.Should().Be(GitHubError.BranchProtectionApprovalDenied);
         await _backend.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Update_CreateWithMissingRequiredFields_ListsThemWithoutAskingOrWriting()
+    {
+        _backend.ReadAsync("sample", "owner", "repo", "main", Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<GitHubBranchProtectionSnapshot>.Failure(GitHubError.BranchProtectionNotFoundOrInaccessible));
+        _api.GetBranchAsync("sample", "owner", "repo", "main", Arg.Any<CancellationToken>())
+            .Returns(GitHubResult<GitHubBranchInfo>.Success(new("main", new string('a', 40), false)));
+
+        var result = await _gateway.UpdateAsync("sample", "main",
+            new(AllowForcePushes: false, AllowDeletions: false), true, TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(GitHubError.BranchProtectionInvalidInput);
+        result.Diagnostic.Should().Contain("require_pull_request").And.Contain("enforce_admins").And.Contain("require_status_checks")
+            .And.NotContain("allow_force_pushes").And.NotContain("allow_deletions");
+        await _prompt.DidNotReceive().RequestApprovalAsync(Arg.Any<ApprovalPromptRequest>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        await _backend.DidNotReceive().PutAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<JsonObject>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

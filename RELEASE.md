@@ -2,6 +2,15 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 2.2.6.1
+
+- Fixed GitHub branch protection defects found during Moyai's real-GitHub acceptance.
+  - GitHub omits disabled status-check, PR-review and push-restriction sections from its responses. Githubie treated them as missing, so a rule it had created was read by `github_branch_protection_get` as `policy: null` and `can_update: false`, and create or update results were reported as `branch_protection_result_unknown`. A missing section is now read as disabled.
+  - `github_branch_protection_delete` can now remove a rule that cannot be normalized. The approval prompt shows GitHub's rule with URL fields removed. Removal does not need to preserve existing settings.
+  - When required fields are missing for a new rule, Githubie does not fill in defaults. It returns `branch_protection_invalid_input` (`not_executed`) and lists the missing argument names, such as `require_pull_request`, in the diagnostic. Previously the error was `branch_protection_unsupported_policy` without a reason.
+- This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
+- Validation: all 1,148 automated tests passed.
+
 ## 2.2.6.0
 
 - The tray icon shows the server state as a round lamp at its bottom-right corner: green while the HTTP server is running and gray while it is stopped, starting or stopping. The colors match Itoguruma, Moyai and Kotodama, and the Server > Status LED now uses the same green and gray. The tooltip shows the state, for example `Githubie - Server running`. See ADR 0054.

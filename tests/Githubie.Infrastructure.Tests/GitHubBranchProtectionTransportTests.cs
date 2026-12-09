@@ -95,6 +95,37 @@ public sealed partial class GitHubApiClientTests
         calls.Should().Be(1);
     }
 
+    [Fact]
+    public async Task Put_NewRule_SucceedsWhenGitHubOmitsDisabledSections()
+    {
+        var edit = new GitHubBranchProtectionEdit(RequirePullRequest: false, AllowForcePushes: false,
+            AllowDeletions: false, EnforceAdmins: false, RequireStatusChecks: false);
+        GitHubBranchProtectionPayload.TryBuild(null, edit, out var approved).Should().BeTrue();
+        var returned = JsonNode.Parse(ProtectionResponse)!.AsObject();
+        returned.Remove("required_status_checks");
+        returned.Remove("required_pull_request_reviews");
+        returned.Remove("restrictions");
+        returned["enforce_admins"]!["enabled"] = false;
+        var client = CreateClient(_ => JsonResponse(HttpStatusCode.OK, returned.ToJsonString()));
+
+        var result = await client.PutBranchProtectionAsync("fixture", "owner", "repo", "main", approved!, TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Put_SuccessWithDifferentRule_IsUnknownWithDiagnostic()
+    {
+        var current = JsonNode.Parse(ProtectionResponse)!.AsObject();
+        GitHubBranchProtectionPayload.TryBuild(current, new(AllowDeletions: true), out var approved).Should().BeTrue();
+        var client = CreateClient(_ => JsonResponse(HttpStatusCode.OK, ProtectionResponse));
+
+        var result = await client.PutBranchProtectionAsync("fixture", "owner", "repo", "main", approved!, TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(GitHubError.BranchProtectionResultUnknown);
+        result.Diagnostic.Should().Contain("could not be confirmed");
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError)]
     [InlineData(HttpStatusCode.RequestTimeout)]

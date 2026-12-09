@@ -85,6 +85,45 @@ public sealed class GitHubBranchProtectionPayloadTests
         payload["enforce_admins"]!.GetValue<bool>().Should().BeTrue();
     }
 
+    /// <summary>GitHubは無効なstatus check・PR review・push制限を応答から省略します。</summary>
+    private const string GitHubOmittedSectionsRule = """
+        {
+          "url":"https://example.invalid/rule",
+          "required_signatures":{"url":"https://example.invalid/sig","enabled":false},
+          "enforce_admins":{"url":"https://example.invalid/admins","enabled":false},
+          "required_linear_history":{"enabled":false},"allow_force_pushes":{"enabled":false},
+          "allow_deletions":{"enabled":false},"block_creations":{"enabled":false},
+          "required_conversation_resolution":{"enabled":false},"lock_branch":{"enabled":false},
+          "allow_fork_syncing":{"enabled":false}
+        }
+        """;
+
+    [Fact]
+    public void OmittedDisabledSections_AreReadAsNullPolicy()
+    {
+        var current = JsonNode.Parse(GitHubOmittedSectionsRule)!.AsObject();
+
+        GitHubBranchProtectionPayload.TryNormalize(current, out var policy).Should().BeTrue();
+
+        policy!["required_status_checks"].Should().BeNull();
+        policy.ContainsKey("required_status_checks").Should().BeTrue();
+        policy["required_pull_request_reviews"].Should().BeNull();
+        policy["restrictions"].Should().BeNull();
+        policy["allow_force_pushes"]!.GetValue<bool>().Should().BeFalse();
+    }
+
+    [Fact]
+    public void NewRule_MatchesGitHubResponseThatOmitsDisabledSections()
+    {
+        var edit = new GitHubBranchProtectionEdit(RequirePullRequest: false, AllowForcePushes: false,
+            AllowDeletions: false, EnforceAdmins: false, RequireStatusChecks: false);
+        GitHubBranchProtectionPayload.TryBuild(null, edit, out var approved).Should().BeTrue();
+
+        GitHubBranchProtectionPayload.TryNormalize(JsonNode.Parse(GitHubOmittedSectionsRule)!.AsObject(), out var actual).Should().BeTrue();
+
+        JsonNode.DeepEquals(actual, approved).Should().BeTrue();
+    }
+
     [Fact]
     public void ContextReplacement_DoesNotSilentlyRemoveExistingAppBinding()
     {

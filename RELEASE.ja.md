@@ -2,6 +2,15 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 2.2.6.1
+
+- GitHub側ブランチ保護の不具合を修正しました（Moyaiの実GitHub受入で判明）。
+  - GitHubは無効なstatus check・PRレビュー・push制限を応答から省略します。これを欠落として扱っていたため、Githubieで作成した保護を `github_branch_protection_get` で読むと `policy: null`・`can_update: false` になり、作成・更新の結果も `branch_protection_result_unknown` になっていました。欠落は無効として読むようにしました。
+  - `github_branch_protection_delete` は、正規化設定を返せないルールでも、GitHubの応答からURL項目を除いた内容を承認画面に表示し、承認後に解除できるようにしました。解除は既存設定を保持しないためです。
+  - 新規作成で必須項目が足りない場合は、既定値で補わず `branch_protection_invalid_input`（`not_executed`）を返し、不足している引数名（`require_pull_request` など）を診断に示します。これまでは理由を示さない `branch_protection_unsupported_policy` でした。
+- この版のMSIは未署名です。起動時の自動更新では適用されないため、更新するにはMSIを手動で導入してください。
+- 検証: 自動テスト1,148件すべてに合格しました。
+
 ## 2.2.6.0
 
 - トレイアイコンの右下に、サーバーの状態を示す丸いランプを表示します。HTTPサーバーの稼働中は緑、停止・起動中・停止処理中はグレーです。色はItoguruma・Moyai・Kotodamaと共通で、「Server → 状態」のLEDも同じ緑とグレーに揃えました。ツールチップに状態（例: `Githubie - サーバー稼働中`）を表示します。ADR 0054を参照してください。
