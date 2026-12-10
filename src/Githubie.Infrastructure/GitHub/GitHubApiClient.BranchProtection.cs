@@ -47,7 +47,8 @@ public sealed partial class GitHubApiClient
             var body = await ReadProtectionObjectAsync(message, cancellationToken);
             if (body is null || !GitHubBranchProtectionPayload.TryNormalize(body, out var actual)
                 || !JsonNode.DeepEquals(actual, approvedPayload))
-                return GitHubResult<bool>.Failure(GitHubError.BranchProtectionResultUnknown);
+                return GitHubResult<bool>.Failure(GitHubError.BranchProtectionResultUnknown,
+                    "GitHub accepted the request, but the returned rule could not be confirmed to match the approved settings.");
             return GitHubResult<bool>.Success(true);
         }
         catch (OperationCanceledException)

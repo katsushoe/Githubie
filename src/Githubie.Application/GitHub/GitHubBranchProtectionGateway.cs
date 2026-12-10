@@ -40,6 +40,10 @@ public sealed class GitHubBranchProtectionGateway(
                 var branchState = await gitHubApi.GetBranchAsync(repository, options.GitHubOwner, options.GitHubRepo, branch, cancellationToken);
                 if (!branchState.IsSuccess) return SanitizedFailure<GitHubBranchProtectionMutation, GitHubBranchInfo>(branchState);
                 if (branchState.Value!.Protected) return GitHubResult<GitHubBranchProtectionMutation>.Failure(GitHubError.BranchProtectionUnsupportedPolicy);
+                var missing = edit.MissingFieldsForCreate();
+                if (missing.Count > 0)
+                    return GitHubResult<GitHubBranchProtectionMutation>.Failure(GitHubError.BranchProtectionInvalidInput,
+                        "Creating a new protection rule requires explicit values for: " + string.Join(", ", missing) + ".");
                 snapshot = null;
             }
             else return GitHubResult<GitHubBranchProtectionMutation>.FailureFrom(current);
@@ -72,10 +76,10 @@ public sealed class GitHubBranchProtectionGateway(
         {
             var current = await backend.ReadAsync(repository, options.GitHubOwner, options.GitHubRepo, branch, cancellationToken);
             if (!current.IsSuccess) return GitHubResult<GitHubBranchProtectionMutation>.FailureFrom(current);
-            if (!current.Value!.CanUpdate || current.Value.Policy is null)
-                return GitHubResult<GitHubBranchProtectionMutation>.Failure(GitHubError.BranchProtectionUnsupportedPolicy);
+            // 解除は既存設定を保持しないため、保全可能な形式に変換できないruleでも、GitHubの応答をそのまま示して承認を求めます。
+            var before = current.Value!.Policy ?? DisplayRule(current.Value.Raw);
             var approval = await ApproveAsync(repository, options.GitHubOwner, options.GitHubRepo, branch,
-                "delete", current.Value.Policy, null, cancellationToken);
+                "delete", before, null, cancellationToken);
             if (approval is not null) return GitHubResult<GitHubBranchProtectionMutation>.Failure(approval.Value);
             var stable = await IsUnchangedAsync(repository, options.GitHubOwner, options.GitHubRepo, branch, current.Value.Raw, cancellationToken);
             if (!stable.IsSuccess) return GitHubResult<GitHubBranchProtectionMutation>.FailureFrom(stable);
@@ -128,6 +132,30 @@ public sealed class GitHubBranchProtectionGateway(
             ApprovalOutcome.TimedOut => GitHubError.BranchProtectionApprovalTimedOut,
             _ => GitHubError.BranchProtectionApprovalUnavailable,
         };
+    }
+
+    /// <summary>承認画面用に、GitHub応答からAPIのURL項目を除いた複製を作ります。</summary>
+    private static JsonObject DisplayRule(JsonObject raw)
+    {
+        var copy = raw.DeepClone().AsObject();
+        RemoveUrls(copy);
+        return copy;
+
+        static void RemoveUrls(JsonNode? node)
+        {
+            if (node is JsonObject obj)
+            {
+                foreach (var key in obj.Select(pair => pair.Key).ToList())
+                {
+                    if (key == "url" || key.EndsWith("_url", StringComparison.Ordinal)) obj.Remove(key);
+                    else RemoveUrls(obj[key]);
+                }
+            }
+            else if (node is JsonArray array)
+            {
+                foreach (var item in array) RemoveUrls(item);
+            }
+        }
     }
 
     private static GitHubResult<T> SanitizedFailure<T, TSource>(GitHubResult<TSource> result) =>

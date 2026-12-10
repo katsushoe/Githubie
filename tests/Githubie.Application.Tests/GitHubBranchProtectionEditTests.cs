@@ -65,4 +65,16 @@ public sealed class GitHubBranchProtectionEditTests
             AllowForcePushes: false, AllowDeletions: false, EnforceAdmins: true,
             RequireStatusChecks: true, StatusCheckContexts: ["build"], StrictStatusChecks: true)
             .IsValid().Should().BeTrue();
+
+    [Fact]
+    public void MissingFieldsForCreate_ListsOnlyUnspecifiedRequiredFields()
+    {
+        new GitHubBranchProtectionEdit(AllowForcePushes: false, AllowDeletions: false).MissingFieldsForCreate()
+            .Should().Equal("require_pull_request", "enforce_admins", "require_status_checks");
+        new GitHubBranchProtectionEdit(RequirePullRequest: true, AllowForcePushes: false, AllowDeletions: false,
+            EnforceAdmins: false, RequireStatusChecks: false).MissingFieldsForCreate()
+            .Should().Equal("required_approving_reviews");
+        new GitHubBranchProtectionEdit(RequirePullRequest: false, AllowForcePushes: false, AllowDeletions: false,
+            EnforceAdmins: false, RequireStatusChecks: false).MissingFieldsForCreate().Should().BeEmpty();
+    }
 }

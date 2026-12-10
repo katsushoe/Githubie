@@ -31,6 +31,22 @@ public sealed record GitHubBranchProtectionEdit(
             return false;
         return true;
     }
+
+    /// <summary>
+    /// 新規作成時に明示が必要なのに指定されていない項目を、MCP引数名で返します。
+    /// 新規作成では、セキュリティに関わる項目を既定値で補いません。
+    /// </summary>
+    public IReadOnlyList<string> MissingFieldsForCreate()
+    {
+        var missing = new List<string>();
+        if (RequirePullRequest is null) missing.Add("require_pull_request");
+        if (RequirePullRequest == true && RequiredApprovingReviews is null) missing.Add("required_approving_reviews");
+        if (AllowForcePushes is null) missing.Add("allow_force_pushes");
+        if (AllowDeletions is null) missing.Add("allow_deletions");
+        if (EnforceAdmins is null) missing.Add("enforce_admins");
+        if (RequireStatusChecks is null) missing.Add("require_status_checks");
+        return missing;
+    }
 }
 
 /// <summary>GitHubのexact branch endpointに渡せる名前だけを受理します。</summary>

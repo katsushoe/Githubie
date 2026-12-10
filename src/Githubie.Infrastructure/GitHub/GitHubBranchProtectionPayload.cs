@@ -98,9 +98,10 @@ internal static class GitHubBranchProtectionPayload
     private static JsonObject? ExistingRule(JsonObject current)
     {
         if (current.Any(pair => !KnownFields.Contains(pair.Key))) return null;
-        if (!current.TryGetPropertyValue("required_status_checks", out var status)
-            || !current.TryGetPropertyValue("required_pull_request_reviews", out var reviews)
-            || !current.TryGetPropertyValue("restrictions", out var restrictions)) return null;
+        // GitHubは無効な項目（status check・PR review・push制限）を応答から省略するため、欠落は無効（null）として扱います。
+        var status = current["required_status_checks"];
+        var reviews = current["required_pull_request_reviews"];
+        var restrictions = current["restrictions"];
         if (current.TryGetPropertyValue("required_signatures", out var signatures) && signatures is not null
             && (!ReadEnabled(signatures, out var signed) || signed)) return null;
 
