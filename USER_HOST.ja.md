@@ -35,8 +35,8 @@ MSI実行だけがUAC昇格します。別の管理者がUACを承認しても�
 | HTTP設定 | 同じ正本JSONの `mcp_port`・`mcp_path`・Provider信頼設定 |
 | 自動起動の選択 | 同じ正本JSONの `user_host.autostart_enabled`（既定true）。現在ユーザーのHKCUへ反映 |
 | Repositoryと保護Token | `data\githubie.db`：登録時に同じSQLiteトランザクションで確定 |
-| 接続情報 | `data\connection.json`：schema 1メタデータと保護済み資格。起動ごとに更新 |
-| ログ・起動状態 | `logs`・`data\host-state.json` |
+| 接続情報 | `data\connection.json`：schema 1メタデータと保護済み資格。起動ごとに更新し、ホスト停止時に削除 |
+| ログ・起動記録 | `logs`・`data\host-state.json`：最後に起動したホストプロセスの起動結果（`initializing`・`ready`・`failed`）を、PIDとプロセス名とともに記録します。停止時には書き換えないため、停止後も `ready` が残ることがあります。稼働の判定には使わず、`data\connection.json` と `githubie host status` で判断してください。 |
 
 すべてのプロフィールで正本JSONのloopbackポートを使用します。その後のbind競合では起動を拒否し、別プロセスのlistenerへ接続しません。1プロフィールのホストは1つのWindowsセッションだけで実行できます。別セッションでは、所有ホストの停止・ログオフまで待ちます。接続情報のSID・プロフィール・session・PID・プロセス開始時刻を照合します。
 

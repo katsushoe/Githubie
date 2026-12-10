@@ -35,8 +35,8 @@ The profile root is the Windows LocalApplicationData known folder plus `Akatsuki
 | HTTP settings | The same canonical JSON: `mcp_port`, `mcp_path`, optional Provider trust |
 | Startup preference | The same canonical JSON: `user_host.autostart_enabled` (default true); applied to the current user's HKCU |
 | Repositories and protected tokens | `data\githubie.db`, single SQLite transaction for registration |
-| Connection discovery | `data\connection.json`, schema 1 metadata and a protected credential, rotated each host start |
-| Logs / readiness | `logs`, `data\host-state.json` |
+| Connection discovery | `data\connection.json`, schema 1 metadata and a protected credential, rotated each host start and removed when the host stops |
+| Logs / startup record | `logs`, `data\host-state.json`: the startup result (`initializing`, `ready` or `failed`) of the most recently started host process with its PID and process name. A stop does not rewrite it, so `ready` can remain after the host stops. It is not a liveness signal: decide whether the host is running from `data\connection.json` and `githubie host status`. |
 
 Every profile uses the canonical JSON's configured loopback port. Binding a port later owned by another process fails closed; it never adopts that listener. One profile can be hosted by one Windows session at a time. Another session must wait for the owning host to stop/log off. Discovery checks SID, profile, session, PID and process start time.
 
