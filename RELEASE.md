@@ -2,6 +2,15 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 2.2.6.2
+
+- Fixed `githubie mcp stdio` failing after the user host restarts. The bridge kept the connection it read at startup. After a restart the host rejects that old credential and generation. Metadata requests such as `get_version` re-read the connection for each request and succeeded, but every other tool call (fetch, status, commit, push, pull request creation and so on) kept failing with `User host request failed. Inspect state before retrying a mutation.` until the MCP client was reconnected.
+  - When the host rejects the owner credential, the bridge now reads the connection again and keeps the new one for all later requests.
+  - A rejected tool call is not resent automatically. The host rejects it before running it, so the bridge reports that the request was not executed and can be sent again. Metadata requests are still resent once.
+- `USER_HOST.md` now states that `data\host-state.json` records the most recent startup and can still show `ready` after the host stops. Use `data\connection.json` and `githubie host status` to tell whether the host is running.
+- This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
+- Validation: all 1,151 automated tests passed.
+
 ## 2.2.6.1
 
 - Fixed GitHub branch protection defects found during Moyai's real-GitHub acceptance.

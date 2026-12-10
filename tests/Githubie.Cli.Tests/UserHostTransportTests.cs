@@ -180,7 +180,7 @@ public sealed class UserHostTransportTests
 
     [Theory]
     [InlineData("tools/list", 2, 1)]
-    [InlineData("tools/call", 1, 0)]
+    [InlineData("tools/call", 1, 1)]
     public async Task RepeatedOwnerRejection_IsBoundedAndNeverReplaysMutation(string method, int attempts, int refreshes)
     {
         var calls = 0;
@@ -193,6 +193,67 @@ public sealed class UserHostTransportTests
         await send.Should().ThrowAsync<HttpRequestException>().WithMessage("user_host_owner_rejected");
         calls.Should().Be(attempts);
         resolutions.Should().Be(refreshes);
+    }
+
+    [Fact]
+    public async Task HostRestart_MutationIsNotReplayedAndLaterRequestsUseRefreshedConnection()
+    {
+        var calls = 0;
+        var resolutions = 0;
+        var original = Connection with { Generation = "old-generation" };
+        var refreshed = original with { Credential = "rotated-secret", Generation = "new-generation" };
+        using var factory = new Factory((request, _) =>
+        {
+            calls++;
+            if (request.Headers.GetValues("X-Githubie-Generation").Single() != refreshed.Generation)
+                return Task.FromResult(OwnerRejected());
+            request.Headers.GetValues("X-Githubie-Session").Single().Should().Be(refreshed.Credential);
+            return Task.FromResult(JsonResponse("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"));
+        });
+        var client = new UserHostMcpClient(factory, () => { resolutions++; return refreshed; });
+        const string mutation = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"github_repository_commit\"}}";
+        var first = () => client.SendAsync(original, mutation, TestContext.Current.CancellationToken);
+        await first.Should().ThrowAsync<UserHostMcpClient.UserHostRequestNotExecutedException>();
+        calls.Should().Be(1);
+        (await client.SendAsync(original, mutation, TestContext.Current.CancellationToken)).Should().NotBeNull();
+        (await client.SendAsync(original, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"github_repository_status\"}}",
+            TestContext.Current.CancellationToken)).Should().NotBeNull();
+        calls.Should().Be(3);
+        resolutions.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task HostRestart_MetadataRefreshIsKeptForLaterMutations()
+    {
+        var resolutions = 0;
+        var original = Connection with { Generation = "old-generation" };
+        var refreshed = original with { Credential = "rotated-secret", Generation = "new-generation" };
+        using var factory = new Factory((request, _) =>
+            Task.FromResult(request.Headers.GetValues("X-Githubie-Generation").Single() == refreshed.Generation
+                ? JsonResponse("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}") : OwnerRejected()));
+        var client = new UserHostMcpClient(factory, () => { resolutions++; return refreshed; });
+        await client.SendAsync(original, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}", TestContext.Current.CancellationToken);
+        (await client.SendAsync(original, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"github_push\"}}",
+            TestContext.Current.CancellationToken)).Should().NotBeNull();
+        resolutions.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task StdioBridge_HostRestartReportsMutationAsNotExecuted()
+    {
+        var refreshed = Connection with { Credential = "rotated-secret", Generation = "new-generation" };
+        using var factory = new Factory((_, _) => Task.FromResult(OwnerRejected()));
+        var input = new QueuedReader();
+        input.Add("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"github_push\"}}");
+        using var output = new CompletingWriter(input);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        (await UserHostStdioBridge.RunAsync(Connection, new UserHostMcpClient(factory, () => refreshed), input, output, timeout.Token))
+            .Should().Be(0);
+        using var parsed = JsonDocument.Parse(output.ToString());
+        parsed.RootElement.GetProperty("id").GetInt32().Should().Be(7);
+        parsed.RootElement.GetProperty("error").GetProperty("message").GetString().Should().Contain("was not executed");
+        output.ToString().Should().NotContain(refreshed.Credential);
     }
 
     [Fact]
