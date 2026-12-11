@@ -139,12 +139,16 @@ internal static class UserHostCli
         }
     }
 
-    private static Process StartHost(string executable)
-    {
-        var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true };
-        start.ArgumentList.Add("--user-host");
-        return Process.Start(start) ?? throw new IOException("The user host could not start.");
-    }
+    private static Process StartHost(string executable) =>
+        Process.Start(CreateHostStartInfo(executable)) ?? throw new IOException("The user host could not start.");
+
+    /// <summary>
+    /// 常駐Hostの起動情報を作ります。UseShellExecute=falseのCreateProcessは呼出し元の継承可能なHandleをすべて引き継ぐため、
+    /// 出力を捕捉する呼出し元（PowerShellの変数代入・CI等）のpipeをHostが保持し、CLI終了後も呼出し元が戻りません。
+    /// ShellExecuteはHandleを継承しません。HostはWinExeのためConsole窓は開きません。
+    /// </summary>
+    internal static ProcessStartInfo CreateHostStartInfo(string executable) =>
+        new(executable) { UseShellExecute = true, Arguments = "--user-host" };
 
     private static async Task<bool> WaitForHostAsync(GithubiePathLayout layout, UserProfileStore profiles, Process process, CancellationToken cancellationToken)
     {
