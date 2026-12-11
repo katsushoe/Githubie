@@ -13,6 +13,7 @@ internal sealed partial class ApprovalForm : Form
     private static readonly Regex RewriteSummaryPattern = new(
         "^Rewrite (?<count>[0-9]+) published ref\\(s\\) in (?<repository>.+)$",
         RegexOptions.CultureInvariant);
+    private readonly Githubie.Desktop.ApprovalInputGuard _inputGuard = new();
     private int _remainingSeconds = 120;
 
     public ApprovalForm(ApprovalPromptRequest request)
@@ -20,7 +21,10 @@ internal sealed partial class ApprovalForm : Form
         InitializeComponent();
         Icon = Githubie.Desktop.ApplicationIcon.Default;
         ApplyRequestText(request);
-        ActiveControl = denyButton;
+        // 表示直後は承認・拒否のどちらも押せない状態で始め、既定フォーカスも詳細欄に置きます。
+        // 別のアプリで入力中のEnter・Space・Escが、前面に出た画面のボタンへ入らないようにするためです。
+        SetDecisionInputEnabled(false);
+        ActiveControl = detailsValueLabel;
         countdownTimer.Start();
     }
 
@@ -28,6 +32,27 @@ internal sealed partial class ApprovalForm : Form
     {
         base.OnShown(e);
         BeginInvoke(EnsureForeground);
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        // 入力を受け付ける前の閉じる操作（Alt+F4・閉じるボタン）は無視します。自動拒否は120秒後なので対象外です。
+        if (e.CloseReason == CloseReason.UserClosing && !_inputGuard.AcceptsInput) e.Cancel = true;
+        base.OnFormClosing(e);
+    }
+
+    private void SetDecisionInputEnabled(bool enabled)
+    {
+        approveButton.Enabled = enabled;
+        denyButton.Enabled = enabled;
+        CancelButton = enabled ? denyButton : null;
+    }
+
+    private void InputGuardTimerTick(object? sender, EventArgs e)
+    {
+        if (!_inputGuard.AcceptsInput) return;
+        inputGuardTimer.Stop();
+        SetDecisionInputEnabled(true);
     }
 
     private void EnsureForeground()
@@ -54,12 +79,14 @@ internal sealed partial class ApprovalForm : Form
             NativeMethods.BringWindowToTop(Handle);
             NativeMethods.SetForegroundWindow(Handle);
             Activate();
-            denyButton.Focus();
+            detailsValueLabel.Focus();
         }
         finally
         {
             if (attached) NativeMethods.AttachThreadInput(currentThread, foregroundThread, false);
         }
+        _inputGuard.MarkShown();
+        inputGuardTimer.Start();
     }
 
     private void CountdownTimerTick(object? sender, EventArgs e)

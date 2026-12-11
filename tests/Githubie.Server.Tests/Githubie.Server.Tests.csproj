@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Githubie.Server/Githubie.Server.csproj" />
+    <Compile Include="../../src/Shared/ApprovalInputGuard.cs" Link="Shared/ApprovalInputGuard.cs" />
   </ItemGroup>
 </Project>

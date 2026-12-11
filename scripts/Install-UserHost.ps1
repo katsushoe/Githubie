@@ -25,7 +25,7 @@ function Wait-UserHostReady([scriptblock]$Probe, [int]$TimeoutMilliseconds = 600
     }
 }
 if ($InstallRoot) { $InstallRoot = Resolve-InstallRoot $InstallRoot }
-$expectedVersion = '2.2.6.2'
+$expectedVersion = '2.2.6.3'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 $targetSid = $identity.User.Value

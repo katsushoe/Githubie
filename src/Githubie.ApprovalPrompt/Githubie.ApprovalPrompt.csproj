@@ -8,5 +8,6 @@
     <ProjectReference Include="../Githubie.Application/Githubie.Application.csproj" />
     <EmbeddedResource Include="../../assets/githubie.ico" LogicalName="Githubie.Icon.ico" />
     <Compile Include="../Shared/ApplicationIcon.cs" Link="ApplicationIcon.cs" />
+    <Compile Include="../Shared/ApprovalInputGuard.cs" Link="ApprovalInputGuard.cs" />
   </ItemGroup>
 </Project>

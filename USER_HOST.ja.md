@@ -94,7 +94,7 @@ githubie unconfigure claude
 
 ## Repository登録とToken
 
-MCPまたは `githubie mcp call github_repository_register '<JSON引数>'` で登録します。承認・Token画面はホスト自身のユーザー・セッションで開き、別のactive desktopを選びません。Tokenは専用UIから入力します。**Tokenなしで登録**を明示的に選んだ場合だけ、ローカル操作用の登録を作成します。承認拒否、キャンセル・閉じる、起動・protocol・timeout・暗号化・永続化失敗では新規登録を残しません。設定と暗号化Tokenを同時確定し、既存IDの設定・Tokenを上書きしません。名前変更・登録解除も、設定と資格のIDを1つのDBトランザクションで変更します。
+MCPまたは `githubie mcp call github_repository_register '<JSON引数>'` で登録します。承認・Token画面はホスト自身のユーザー・セッションで開き、別のactive desktopを選びません。承認画面は最前面に表示されますが、表示から1.5秒間は**承認**・**拒否**ボタンを押せず、Esc・Enter・Spaceと画面を閉じる操作も受け付けません。別のアプリで入力中のキーで承認・拒否が決まらないようにするためです。最初のフォーカスはボタンではなく詳細欄に置きます。Tokenは専用UIから入力します。**Tokenなしで登録**を明示的に選んだ場合だけ、ローカル操作用の登録を作成します。承認拒否、キャンセル・閉じる、起動・protocol・timeout・暗号化・永続化失敗では新規登録を残しません。設定と暗号化Tokenを同時確定し、既存IDの設定・Tokenを上書きしません。名前変更・登録解除も、設定と資格のIDを1つのDBトランザクションで変更します。
 
 `githubie auth set <repository>` はホストのToken画面を開き、取消・保存失敗では既存Tokenを保持します。`auth delete`・`auth test` もホストへ依頼し、CLIはRepository DBを開きません。Tokenをコマンド引数・JSON・ログへ書かないでください。旧 `--console` 入力は1.xの機能であり、2.0ユーザーホストの入力方式ではありません。
 

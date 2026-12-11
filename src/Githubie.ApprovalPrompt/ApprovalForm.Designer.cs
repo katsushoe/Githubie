@@ -15,6 +15,7 @@ partial class ApprovalForm
     private Button approveButton = null!;
     private Button denyButton = null!;
     private System.Windows.Forms.Timer countdownTimer = null!;
+    private System.Windows.Forms.Timer inputGuardTimer = null!;
 
     protected override void Dispose(bool disposing)
     {
@@ -35,6 +36,7 @@ partial class ApprovalForm
         approveButton = new Button();
         denyButton = new Button();
         countdownTimer = new System.Windows.Forms.Timer(components);
+        inputGuardTimer = new System.Windows.Forms.Timer(components);
         SuspendLayout();
         operationCaptionLabel.AutoSize = true;
         operationCaptionLabel.Font = new Font(Font, FontStyle.Bold);
@@ -74,6 +76,8 @@ partial class ApprovalForm
         denyButton.Text = "&Deny";
         countdownTimer.Interval = 1000;
         countdownTimer.Tick += CountdownTimerTick;
+        inputGuardTimer.Interval = 100;
+        inputGuardTimer.Tick += InputGuardTimerTick;
         AcceptButton = null;
         CancelButton = denyButton;
         ClientSize = new Size(640, 480);
