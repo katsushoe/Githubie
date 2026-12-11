@@ -2,8 +2,9 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
-## 2.2.6.3 (unreleased)
+## 2.2.6.3
 
+- 2.2.6.2 was not released on its own. This release also contains the 2.2.6.2 changes below.
 - The consent screen (`Githubie.ApprovalPrompt`) no longer reacts to keys typed into another application when it comes to the front. Previously it took the foreground with focus on **Deny** and Esc mapped to deny, so a keystroke meant for another window could deny a request about four seconds after it appeared, before the user saw it (reported by Moyai on 2026-12-10). For the first 1.5 seconds the **Approve** and **Deny** buttons are disabled and Esc, Enter, Space and closing the window are ignored. Initial focus is on the details box instead of a button. Denying remains the safe side; no request could be approved by mistake.
 - `githubie host start` and `githubie host restart` no longer hang a caller that captures their output, such as a PowerShell variable assignment or a CI step. The host process inherited the caller's handles, including its output pipe, so the caller kept waiting after the command printed `ready` or `restarted`. The host is now started without inheriting the caller's handles.
 - This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
