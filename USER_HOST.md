@@ -35,8 +35,8 @@ The profile root is the Windows LocalApplicationData known folder plus `Akatsuki
 | HTTP settings | The same canonical JSON: `mcp_port`, `mcp_path`, optional Provider trust |
 | Startup preference | The same canonical JSON: `user_host.autostart_enabled` (default true); applied to the current user's HKCU |
 | Repositories and protected tokens | `data\githubie.db`, single SQLite transaction for registration |
-| Connection discovery | `data\connection.json`, schema 1 metadata and a protected credential, rotated each host start |
-| Logs / readiness | `logs`, `data\host-state.json` |
+| Connection discovery | `data\connection.json`, schema 1 metadata and a protected credential, rotated each host start and removed when the host stops |
+| Logs / startup record | `logs`, `data\host-state.json`: the startup result (`initializing`, `ready` or `failed`) of the most recently started host process with its PID and process name. A stop does not rewrite it, so `ready` can remain after the host stops. It is not a liveness signal: decide whether the host is running from `data\connection.json` and `githubie host status`. |
 
 Every profile uses the canonical JSON's configured loopback port. Binding a port later owned by another process fails closed; it never adopts that listener. One profile can be hosted by one Windows session at a time. Another session must wait for the owning host to stop/log off. Discovery checks SID, profile, session, PID and process start time.
 
@@ -94,7 +94,7 @@ See the official [Codex MCP documentation](https://learn.chatgpt.com/docs/extend
 
 ## Repository registration and credentials
 
-Invoke `github_repository_register` through MCP or `githubie mcp call github_repository_register '<JSON arguments>'`. Consent and token screens launch in the host's own user/session; they do not select another active desktop. Token input uses the dedicated UI. An explicit **Register without token** action creates a local-only registration. Cancel/close, rejected consent, launch/protocol/timeout failure, encryption failure or persistence failure leaves no new registration. Settings and encrypted token commit together; duplicate IDs do not overwrite existing data. Rename/unregister update the user database and credential IDs in one transaction.
+Invoke `github_repository_register` through MCP or `githubie mcp call github_repository_register '<JSON arguments>'`. Consent and token screens launch in the host's own user/session; they do not select another active desktop. The consent screen comes to the front, but for the first 1.5 seconds its **Approve** and **Deny** buttons are disabled and Esc, Enter, Space and closing the window are ignored, so keys typed into another application cannot decide the request. Initial focus is on the details box, not on a button. Token input uses the dedicated UI. An explicit **Register without token** action creates a local-only registration. Cancel/close, rejected consent, launch/protocol/timeout failure, encryption failure or persistence failure leaves no new registration. Settings and encrypted token commit together; duplicate IDs do not overwrite existing data. Rename/unregister update the user database and credential IDs in one transaction.
 
 `githubie auth set <repository>` opens the host's token UI. Cancel or save failure preserves an existing token. `auth delete` and `auth test` also go through the host; the CLI does not open the repository database. Keep tokens out of command arguments, JSON and logs. The old `--console` token path is a 1.x feature, not a 2.0 user-host input method.
 

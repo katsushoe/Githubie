@@ -10,6 +10,7 @@ namespace Githubie.Cli;
 internal sealed class UserHostMcpClient(IHttpClientFactory factory, Func<UserHostConnection>? resolve = null)
 {
     private string? _protocolVersion;
+    private UserHostConnection? _current;
 
     public async Task<string?> SendAsync(UserHostConnection connection, string json, CancellationToken cancellationToken)
     {
@@ -27,13 +28,23 @@ internal sealed class UserHostMcpClient(IHttpClientFactory factory, Func<UserHos
     {
         var emitted = false;
         async Task Forward(string frame) { emitted = true; await emit(frame); }
-        try { await StreamOnceAsync(connection, json, Forward, cancellationToken); }
-        catch (OwnerRejectedException) when (resolve is not null && !emitted && IsMetadataRead(json))
+        // Host再起動後は再検出した接続情報を以後の要求でも使い、起動時の接続情報へ戻りません。
+        var used = Volatile.Read(ref _current) ?? connection;
+        try { await StreamOnceAsync(used, json, Forward, cancellationToken); }
+        catch (OwnerRejectedException) when (resolve is not null && !emitted)
         {
-            // 資格拒否が確認できたメタデータ要求だけ一度再検出します。再帰/書込再送はしません。
+            // 所有者拒否はHostが要求を処理する前に返ります。接続情報を一度だけ再検出します。
             var refreshed = resolve();
-            Volatile.Write(ref _protocolVersion, null);
-            await StreamOnceAsync(refreshed, json, emit, cancellationToken);
+            var rotated = refreshed.Generation != used.Generation || refreshed.Credential != used.Credential;
+            if (rotated)
+            {
+                Volatile.Write(ref _current, refreshed);
+                Volatile.Write(ref _protocolVersion, null);
+            }
+            // メタデータ要求だけ再送します。書込になり得る要求は再送せず、未実行であることを返します。
+            if (IsMetadataRead(json)) await StreamOnceAsync(refreshed, json, emit, cancellationToken);
+            else if (rotated) throw new UserHostRequestNotExecutedException();
+            else throw;
         }
     }
 
@@ -112,6 +123,10 @@ internal sealed class UserHostMcpClient(IHttpClientFactory factory, Func<UserHos
     }
 
     private sealed class OwnerRejectedException() : HttpRequestException(UserHostProtocol.OwnerRejected,
+        null, System.Net.HttpStatusCode.Forbidden) { }
+
+    /// <summary>Host再起動で接続情報が交代し、要求が実行されずに拒否されたことを表します。同じ要求を再送できます。</summary>
+    internal sealed class UserHostRequestNotExecutedException() : HttpRequestException(UserHostProtocol.OwnerRejected,
         null, System.Net.HttpStatusCode.Forbidden) { }
 
     private static async Task EmitEventAsync(StringBuilder data, Func<string, Task> emit)

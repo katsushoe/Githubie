@@ -99,8 +99,13 @@ internal static class UserHostStdioBridge
             catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException or OperationCanceledException)
             {
                 if (id is not null && !lifetime.IsCancellationRequested)
-                    await Emit(Error(id, exception is OperationCanceledException ? -32800 : -32603,
-                        exception is OperationCanceledException ? "Request cancelled." : "User host request failed. Inspect state before retrying a mutation."));
+                    await Emit(Error(id, exception is OperationCanceledException ? -32800 : -32603, exception switch
+                    {
+                        OperationCanceledException => "Request cancelled.",
+                        UserHostMcpClient.UserHostRequestNotExecutedException =>
+                            "The Githubie user host restarted and rejected this request before running it. The request was not executed; send it again.",
+                        _ => "User host request failed. Inspect state before retrying a mutation.",
+                    }));
             }
             finally
             {

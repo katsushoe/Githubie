@@ -18,6 +18,19 @@ public sealed class UserHostCliTests
     }
 
     [Fact]
+    public void HostStart_DoesNotInheritCallerHandles()
+    {
+        // 出力を捕捉する呼出し元のpipeをHostが保持すると、host start/restartの呼出し元が戻らなくなります。
+        var start = UserHostCli.CreateHostStartInfo(@"C:\Githubie\bin\Githubie.Server.exe");
+        start.UseShellExecute.Should().BeTrue();
+        start.RedirectStandardInput.Should().BeFalse();
+        start.RedirectStandardOutput.Should().BeFalse();
+        start.RedirectStandardError.Should().BeFalse();
+        start.Arguments.Should().Be("--user-host");
+        start.ArgumentList.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Rename_UsesMcpOldAndNewRepositoryParameterNames()
     {
         var (method, parameters) = UserHostCli.ParseMcpCommand(["repo", "rename", "old", "new"]);

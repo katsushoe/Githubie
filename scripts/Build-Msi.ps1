@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$DisplayVersion = '2.2.6.1',
+    [string]$DisplayVersion = '2.2.6.3',
     [string]$ProductVersion = '2.2.6',
     [string]$RuntimeIdentifier = 'win-x64',
     [switch]$NoRestore
