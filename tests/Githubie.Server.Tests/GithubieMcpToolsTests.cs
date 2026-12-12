@@ -294,16 +294,59 @@ public sealed class GithubieMcpToolsTests
     }
 
     [Fact]
-    public async Task ProviderCapabilities_UnregisteredRepositoryFailsWithoutGitHubRequest()
+    public async Task ProviderCapabilities_UnregisteredValidRepositoryReturnsHostCapabilitiesWithoutGitHubRequest()
     {
         var gitHubGateway = Substitute.For<IGitHubRepositoryGateway>();
-        var tools = new GithubieMcpTools(Substitute.For<IGitGateway>(), gitHubGateway, Substitute.For<IRepositoryRegistrationService>(), Substitute.For<IRepositoryManagementService>(), new RepositoryAllowlist(new Dictionary<string, Githubie.Application.Configuration.RepositoryOptions>()));
+        var options = new Githubie.Application.Configuration.GithubieOptions(45460, "/mcp",
+            new Dictionary<string, Githubie.Application.Configuration.RepositoryOptions>()) { WindowsOwnerSid = "S-1-5-21-test" };
+        var tools = new GithubieMcpTools(Substitute.For<IGitGateway>(), gitHubGateway, Substitute.For<IRepositoryRegistrationService>(),
+            Substitute.For<IRepositoryManagementService>(),
+            new RepositoryAllowlist(new Dictionary<string, Githubie.Application.Configuration.RepositoryOptions>()), options);
 
-        var result = await tools.GetProviderCapabilitiesAsync("unknown", TestContext.Current.CancellationToken);
+        var result = await tools.GetProviderCapabilitiesAsync("newrepo", TestContext.Current.CancellationToken);
+
+        result.Ok.Should().BeTrue();
+        result.Data!.RepositoryRegistered.Should().BeFalse();
+        result.Data.RepositoryCreate.Should().BeTrue();
+        result.Data.Authentication!.OwnerAuthentication!.Operations.Should().Contain("github_repository_create");
+        System.Text.Json.JsonSerializer.Serialize(result.Data, new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower })
+            .Should().Contain("\"repository_registered\":false")
+            .And.Contain("\"repository_create\":true");
+        await gitHubGateway.DidNotReceive().GetRepositoryAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProviderCapabilities_UnregisteredAndRegisteredIdsReturnTheSameCapabilities()
+    {
+        var allowlist = new RepositoryAllowlist(new Dictionary<string, Githubie.Application.Configuration.RepositoryOptions>
+        {
+            ["sample"] = new("owner", "repo", "C:\\repo", "origin", "develop", "main", ["develop"], ["develop"], ["main"], "main", "^v", "merge", true),
+        });
+        var tools = new GithubieMcpTools(Substitute.For<IGitGateway>(), Substitute.For<IGitHubRepositoryGateway>(),
+            Substitute.For<IRepositoryRegistrationService>(), Substitute.For<IRepositoryManagementService>(), allowlist);
+
+        var registered = await tools.GetProviderCapabilitiesAsync("sample", TestContext.Current.CancellationToken);
+        var unregistered = await tools.GetProviderCapabilitiesAsync("Unknown", TestContext.Current.CancellationToken);
+
+        registered.Data!.RepositoryRegistered.Should().BeTrue();
+        unregistered.Data!.RepositoryRegistered.Should().BeFalse();
+        (unregistered.Data with { RepositoryRegistered = true }).Should().BeEquivalentTo(registered.Data);
+    }
+
+    [Theory]
+    [InlineData("moyai-unregistered-probe")]
+    [InlineData("1repo")]
+    [InlineData("")]
+    public async Task ProviderCapabilities_InvalidUnregisteredRepositoryIdFailsWithTypedError(string repository)
+    {
+        var tools = new GithubieMcpTools(Substitute.For<IGitGateway>(), Substitute.For<IGitHubRepositoryGateway>(),
+            Substitute.For<IRepositoryRegistrationService>(), Substitute.For<IRepositoryManagementService>(),
+            new RepositoryAllowlist(new Dictionary<string, Githubie.Application.Configuration.RepositoryOptions>()));
+
+        var result = await tools.GetProviderCapabilitiesAsync(repository, TestContext.Current.CancellationToken);
 
         result.Ok.Should().BeFalse();
-        result.Error!.Code.Should().Be("repository_not_found");
-        await gitHubGateway.DidNotReceive().GetRepositoryAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        result.Error!.Code.Should().Be("invalid_repository_id");
     }
 
     [Fact]

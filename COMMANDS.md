@@ -104,7 +104,7 @@ The error object also contains `common_code`, `outcome`, `retryable`, `suggested
 | `github_branch_protection_get` | `repository`, `branch` | Read the GitHub classic exact-branch protection rule; see [contract](docs/specifications/github-branch-protection.md) |
 | `github_branch_protection_update` | `repository`, `branch`, `edit`, `create_if_missing` | Update with Desktop approval and preservation checks |
 | `github_branch_protection_delete` | `repository`, `branch` | Delete the classic rule with Desktop approval; rulesets remain separate |
-| `github_provider_capabilities` | `repository` | Repository Contract operations supported by this Githubie instance, including `branch_switch`, `local_branch_create`, and `pr_create` |
+| `github_provider_capabilities` | `repository` | Repository Contract operations supported by this Githubie instance, including `branch_switch`, `local_branch_create`, and `pr_create`. `repository_registered` tells whether the ID is registered. A well-formed unregistered ID still returns the host capabilities with `repository_registered: false` so `repository_create` can be checked before `github_repository_create`; a malformed ID returns `invalid_repository_id` |
 | `github_pr_list` | `repository`, `state?`, `source?`, `destination?` | Pull requests matching the optional filters |
 | `github_pr_get` | `repository`, `pull_request_number` | Pull-request metadata including actual `source_commit_sha` and nullable `draft`; see the [read/merge contract](docs/specifications/pr-merge-provider.md) |
 | `github_issue_list` | `repository`, `state?` | Issues matching the optional state filter; excludes pull requests |

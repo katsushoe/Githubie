@@ -439,13 +439,16 @@ public sealed class GithubieMcpTools(
     }
 
     [McpServerTool(Name = "github_provider_capabilities", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Repository Contractで利用できるGithubie操作を返します。")]
+    [Description("Repository Contractで利用できるGithubie操作を返します。未登録でも形式の正しいRepository IDなら、作成前の確認用にホスト全体の機能一覧を返し、repository_registered=falseで区別します。")]
     public Task<GithubieToolResult<GitHubProviderCapabilities>> GetProviderCapabilitiesAsync(
         string repository, CancellationToken cancellationToken)
     {
-        if (!repositoryAllowlist.TryGet(repository, out _))
+        // 機能一覧はRepositoryごとに変わらないため、未登録IDでも同じ内容を返します。
+        // github_repository_createへ渡すIDは必ず未登録なので、作成前の能力確認に必要です。
+        var registered = repositoryAllowlist.TryGet(repository, out _);
+        if (!registered && !RepositoryId.TryNormalize(repository, out _))
             return Task.FromResult(GithubieToolResult<GitHubProviderCapabilities>.Failure(
-                "provider_capabilities", repository, new("repository_not_found", "Repository is not registered.")));
+                "provider_capabilities", repository, new("invalid_repository_id", "Repository ID is invalid.")));
 
         return Task.FromResult(GithubieToolResult<GitHubProviderCapabilities>.Success(
             "provider_capabilities", repository, new(true, true, true, true, true, true, true, true, true, true,
@@ -455,6 +458,7 @@ public sealed class GithubieMcpTools(
                 RepositoryMerge = true,
                 PullRequestPublishCreate = publicationService is not null,
                 PullRequestPublishStatus = publicationService is not null,
+                RepositoryRegistered = registered,
                 Authentication = new(
                     GithubieIntegrationMode.IntegrationMode(options),
                     GithubieIntegrationMode.DirectConnection(options))

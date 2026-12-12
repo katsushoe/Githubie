@@ -2,6 +2,15 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 2.2.6.4（未公開）
+
+- `github_provider_capabilities` が、未登録でも形式の正しいRepository IDに対して機能一覧を返すようにしました。これにより、`github_repository_create` の前に `repository_create` を確認できます（Moyaiからの依頼、CR-2026-12-12-provider-capabilities-before-create）。これまでは `repository_not_found` で失敗していましたが、`github_repository_create` に渡すIDは必ず未登録です。
+  - 機能一覧はRepositoryごとに変わらないため、未登録のIDにも、登録済みのIDと同じホスト全体の機能一覧（`authentication.owner_authentication` を含む）を返します。
+  - 新しい項目 `repository_registered` は、登録済みのIDなら `true`、未登録なら `false` です。登録済みのIDへの応答は、この項目が増えたほかは変わりません。
+  - 未登録で形式が不正なIDは、`repository_not_found` ではなく `invalid_repository_id` で失敗します。
+- この版のMSIは未署名です。起動時の自動更新では適用されないため、更新するにはMSIを手動で導入してください。
+- 検証: 自動テスト1,161件すべてに合格しました。
+
 ## 2.2.6.3
 
 - 2.2.6.2は単独では公開していません。2.2.6.2の変更（下記）もこの版に含みます。
