@@ -2,7 +2,7 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
-## 2.2.6.4 (unreleased)
+## 2.2.6.4
 
 - `github_provider_capabilities` now answers for a well-formed Repository ID that is not registered, so a consumer can check `repository_create` before calling `github_repository_create` (requested by Moyai, CR-2026-12-12-provider-capabilities-before-create). Previously it failed with `repository_not_found`, and the ID passed to `github_repository_create` is always unregistered.
   - The capabilities do not depend on the repository, so an unregistered ID returns the same host capabilities, including `authentication.owner_authentication`, as a registered one.

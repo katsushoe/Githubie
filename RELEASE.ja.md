@@ -2,7 +2,7 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
-## 2.2.6.4（未公開）
+## 2.2.6.4
 
 - `github_provider_capabilities` が、未登録でも形式の正しいRepository IDに対して機能一覧を返すようにしました。これにより、`github_repository_create` の前に `repository_create` を確認できます（Moyaiからの依頼、CR-2026-12-12-provider-capabilities-before-create）。これまでは `repository_not_found` で失敗していましたが、`github_repository_create` に渡すIDは必ず未登録です。
   - 機能一覧はRepositoryごとに変わらないため、未登録のIDにも、登録済みのIDと同じホスト全体の機能一覧（`authentication.owner_authentication` を含む）を返します。
