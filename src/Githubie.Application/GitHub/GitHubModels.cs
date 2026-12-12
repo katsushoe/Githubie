@@ -64,6 +64,12 @@ public sealed record GitHubProviderCapabilities(
     public bool PullRequestPublishCreate { get; init; }
     public bool PullRequestPublishStatus { get; init; }
 
+    /// <summary>
+    /// 問い合わせたRepository IDがGithubieに登録済みかを示します。未登録でも形式の正しいIDなら、
+    /// `github_repository_create`の前に確認できるよう、ホスト全体の機能一覧を返してfalseにします。
+    /// </summary>
+    public bool? RepositoryRegistered { get; init; }
+
     public GitHubRemoteResolution RemoteResolution { get; init; } = GitHubRemoteResolution.RepositoryUrl;
 }
 

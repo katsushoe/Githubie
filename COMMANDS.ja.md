@@ -137,7 +137,7 @@ Tool名は`github_`を接頭辞とする（`get_version`と`list_projects`のみ
 | `github_branch_protection_get` | `repository`, `branch` | GitHub側の完全一致branch保護を読取。[契約](docs/specifications/github-branch-protection.ja.md)参照 |
 | `github_branch_protection_update` | `repository`, `branch`, `edit`, `create_if_missing` | 既存設定の保全を確認し、Desktop承認後に更新 |
 | `github_branch_protection_delete` | `repository`, `branch` | Desktop承認後に従来型ルールを解除。rulesetは別 |
-| `github_provider_capabilities` | `repository` | Githubieが対応するRepository Contract操作（`branch_switch`、`local_branch_create`、`pr_create`を含む）を返す |
+| `github_provider_capabilities` | `repository` | Githubieが対応するRepository Contract操作（`branch_switch`、`local_branch_create`、`pr_create`を含む）を返す。`repository_registered`でIDが登録済みかを示す。未登録でも形式の正しいIDならホスト全体の機能一覧を`repository_registered: false`で返すため、`github_repository_create`の前に`repository_create`を確認できる。形式が不正なIDは`invalid_repository_id` |
 | `github_pr_list` | `repository`, `state?`, `source?`, `destination?` | Pull Request一覧を取得 |
 | `github_pr_get` | `repository`, `pull_request_number` | 実際の`source_commit_sha`とnullableの`draft`を含むPR詳細。[読取・マージ契約](docs/specifications/pr-merge-provider.ja.md)参照 |
 | `github_issue_list` | `repository`, `state?` | Issue一覧を取得。Pull Requestは除外する |

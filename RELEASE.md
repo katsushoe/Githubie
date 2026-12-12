@@ -2,6 +2,15 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 2.2.6.4
+
+- `github_provider_capabilities` now answers for a well-formed Repository ID that is not registered, so a consumer can check `repository_create` before calling `github_repository_create` (requested by Moyai, CR-2026-12-12-provider-capabilities-before-create). Previously it failed with `repository_not_found`, and the ID passed to `github_repository_create` is always unregistered.
+  - The capabilities do not depend on the repository, so an unregistered ID returns the same host capabilities, including `authentication.owner_authentication`, as a registered one.
+  - The new `repository_registered` field is `true` for a registered ID and `false` otherwise. Responses for registered IDs are otherwise unchanged.
+  - A malformed ID that is not registered now fails with `invalid_repository_id` instead of `repository_not_found`.
+- This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
+- Validation: all 1,161 automated tests passed.
+
 ## 2.2.6.3
 
 - 2.2.6.2 was not released on its own. This release also contains the 2.2.6.2 changes below.
