@@ -41,6 +41,7 @@ public enum GitHubError
     /// <summary>作成しようとした名前のRepositoryがGitHub上に既に存在する。</summary>
     RepositoryAlreadyExists,
     RepositoryDescriptionInvalid,
+    RepositoryTopicsInvalid,
     WorkflowNotAllowed,
     WorkflowRefNotAllowed,
     WorkflowInputInvalid,

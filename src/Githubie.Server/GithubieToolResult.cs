@@ -335,6 +335,8 @@ public static class GithubieToolResultMapper
             CommonCode = GithubieCommonErrorCode.Conflict,
         },
         GitHubError.RepositoryDescriptionInvalid => new("repository_description_invalid", "Repository description must be at most 350 characters."),
+        GitHubError.RepositoryTopicsInvalid => new("repository_topics_invalid", "Topics must be at most 20 unique values of 1-50 lowercase letters, digits or hyphens, each starting with a letter or digit.")
+            { Outcome = GithubieOperationOutcome.NotExecuted, Retryable = false },
         GitHubError.WorkflowNotAllowed => new("workflow_not_allowed", "Workflow is not allowed by repository policy."),
         GitHubError.WorkflowRefNotAllowed => new("workflow_ref_not_allowed", "Workflow ref is not allowed by repository policy."),
         GitHubError.WorkflowInputInvalid => new("workflow_input_invalid", "Workflow inputs do not match the configured schema."),

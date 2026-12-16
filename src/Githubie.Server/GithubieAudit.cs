@@ -256,6 +256,14 @@ public sealed class AuditedGitHubRepositoryGateway(IGitHubRepositoryGateway inne
         RunAsync("github_repository_description_update", repository, null, null,
             () => inner.UpdateRepositoryDescriptionAsync(repository, description, cancellationToken));
 
+    public Task<GitHubResult<GitHubRepositoryTopics>> GetRepositoryTopicsAsync(string repository, CancellationToken cancellationToken) =>
+        RunAsync("github_repository_topics_get", repository, null, null, () => inner.GetRepositoryTopicsAsync(repository, cancellationToken));
+
+    public Task<GitHubResult<GitHubRepositoryTopics>> ReplaceRepositoryTopicsAsync(
+        string repository, IReadOnlyList<string> topics, CancellationToken cancellationToken) =>
+        RunAsync("github_repository_topics_update", repository, null, null,
+            () => inner.ReplaceRepositoryTopicsAsync(repository, topics, cancellationToken));
+
     public Task<GitHubResult<GitHubWorkflowDispatchInfo>> DispatchWorkflowAsync(
         string repository, GitHubWorkflowDispatchRequest request, CancellationToken cancellationToken) =>
         RunAsync("github_workflow_dispatch", repository, request.Ref, null,

@@ -69,6 +69,8 @@ CLIは次のJSONをファイルへ保存し、`githubie mcp call github_branch_c
 | `githubie repo status <repository>` | 指定Repositoryの`local_branch` / `local_head` / `ahead` / `behind` / `working_tree_clean`を実Gitコマンド経由で取得する |
 | `githubie repo description get <repository>` | Repository Descriptionを取得する |
 | `githubie repo description update <repository> <description>` | Descriptionを更新する。空文字列で削除する |
+| `githubie repo topics get <repository>` | Topicsを取得する |
+| `githubie repo topics update <repository> <topic>...` | Topicsを指定した一覧で丸ごと置き換える。全削除はtopicの代わりに`--clear`を指定する |
 | `githubie repo rename <old> <new>` | Repository設定と暗号化Tokenを新IDへ一括移行する |
 | `githubie issue list <repository> [--state open|closed]` | Issue一覧を取得する。Pull Requestを除外し、state省略時は全状態を返す |
 | `githubie issue get <repository> <number>` | Issue詳細を取得する。Pull Request番号は`IssueNotFound`を返す |
@@ -130,6 +132,7 @@ Tool名は`github_`を接頭辞とする（`get_version`と`list_projects`のみ
 | `github_repository_commit_selected` | `repository`, `message`, `expected_head`, `patch` | 現在branchで指定patchだけをcommitし、`branch`/`commit_sha`を返す。staged変更とbranch/HEAD競合を拒否し、未選択差分を残す |
 | `github_repository_merge` | `repository`, `branch`, `expected_head`, `source_kind`, `source`, `expected_source_sha`, `fast_forward`, `message?`, `resolutions?` | 明示した取り込み元（`source_kind`は`branch`、`remote_branch`（例: `origin/main`）、`tag`、`commit`（40桁SHA））を、checkout中のローカルbranchへmergeする。作業ツリーがclean（未追跡fileを含む）で、`branch`がdetachedでなく`expected_head`と一致し、取り込み元が`expected_source_sha`を指す場合だけ実行する。`fast_forward`は`allow`・`never`・`only`。pushは行わない。衝突時の既定は中止で、作業ツリー・index・HEADを変更せず`merge_conflict`と衝突path一覧（`error.candidates`）を返す。`resolutions`で全衝突pathに`choice`（`current`・`source`・`content`＋解消済み全文）を指定した場合だけcommitする。`protected_branches`のbranchへの取り込みは拒否する。結果は`branch`、`commit_sha`、`parents`、`fast_forward`、`previous_head`、`source_sha`、`resolved_paths`。エラーは`merge_request_invalid`、`merge_source_not_found`、`expected_source_mismatch`、`expected_head_mismatch`、`current_branch_changed`、`detached_head`、`working_tree_dirty`、`nothing_to_merge`、`fast_forward_not_possible`、`merge_conflict`、`merge_resolution_invalid`、`protected_branch`。Git 2.38以降が必要 |
 | `github_repository_description_get` | `repository` | Repository Descriptionを取得 |
+| `github_repository_topics_get` | `repository` | Topicsを`{owner, repo, topics[]}`で取得 |
 | `github_workflow_run_get` | `repository`, `run_id` | Workflow run状態を取得。log本文は返さない |
 | `github_workflow_run_list` | `repository`、任意filter、`limit` | Workflow runを最大100件取得。log本文は返さない |
 | `github_branch_list` | `repository` | Remote Branch一覧を取得 |
@@ -163,6 +166,7 @@ Tool名は`github_`を接頭辞とする（`get_version`と`list_projects`のみ
 | `github_repository_relocate` | `repository`、`local_root` | 対話Desktop承認後に登録済みLocal Rootだけを変更し、Service再起動なしで反映する。新しい場所は実在し、Git管理下で、パスにjunction・symlinkを含まず、登録remote（保存値が空なら一致するHTTPS remote）が登録済みGitHub Repositoryを指す必要がある。満たさない場合は`reparse_point_detected`、`remote_mismatch`、`remote_https_required`、`repository_not_registered`を返す。Token・Branch Policy・Commit作成者・Moyai対応付けは保持する。CLIは`githubie repo relocate <repository> <local-root>` |
 | `github_repository_rename` | `old_repository`、`new_repository` | 設定と暗号化Tokenを一括移行し、失敗時は旧IDを維持する |
 | `github_repository_description_update` | `repository`, `description` | Descriptionだけを更新。空文字列で削除、最大350文字 |
+| `github_repository_topics_update` | `repository`, `topics[]` | Topicsを配列で丸ごと置き換え（`PUT /topics`）。空配列で全削除。各Topicは英小文字・数字・ハイフンで先頭は英小文字か数字、1〜50文字、最大20件、重複不可。不正な値はGitHubへ送らず`repository_topics_invalid`。Assertion ScopeはDescription更新と同じ。能力フラグ`repository_topics` |
 | `github_workflow_dispatch` | `repository`, `workflow`, `ref`, `inputs` | 許可済みworkflowだけを起動し、新規runを一意に関連付ける |
 | `github_push` | `repository` | develop等へのGit push。許可BranchがRemoteに未作成なら初回pushで作成し、既存BranchはFast-forward時だけ更新。Protected Branchへの直接Pushは`protected_branch`で拒否 |
 | `github_branch_switch` | `repository`, `branch` | 既存のLocal Branchへ切替。未コミット変更がある場合は拒否し、fetchやBranch作成は行わない |

@@ -284,12 +284,15 @@ public sealed class GithubieMcpToolsTests
         result.Data.PrCreate.Should().BeTrue();
         result.Data.RepositoryCommitSelected.Should().BeTrue();
         result.Data.RepositoryMerge.Should().BeTrue();
-        GithubieAssertionPolicy.OperationNames.Should().Contain("github_repository_merge");
+        result.Data.RepositoryTopics.Should().BeTrue();
+        GithubieAssertionPolicy.OperationNames.Should().Contain("github_repository_merge")
+            .And.Contain("github_repository_topics_get").And.Contain("github_repository_topics_update");
         System.Text.Json.JsonSerializer.Serialize(result.Data, new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower })
             .Should().Contain("\"remote_resolution\":{\"version\":1,\"mode\":\"repository_url\"}")
             .And.Contain("\"branch_switch\":true")
             .And.Contain("\"local_branch_create\":true")
-            .And.Contain("\"pr_create\":true");
+            .And.Contain("\"pr_create\":true")
+            .And.Contain("\"repository_topics\":true");
         await gitHubGateway.DidNotReceive().GetRepositoryAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -505,6 +508,8 @@ public sealed class GithubieMcpToolsTests
         "github_repository_stash_drop",
         "github_repository_description_get",
         "github_repository_description_update",
+        "github_repository_topics_get",
+        "github_repository_topics_update",
         "github_workflow_dispatch",
         "github_workflow_run_get",
         "github_workflow_run_list",
@@ -569,6 +574,7 @@ public sealed class GithubieMcpToolsTests
         "github_repository_diff",
         "github_repository_stash_list",
         "github_repository_description_get",
+        "github_repository_topics_get",
         "github_workflow_run_get",
         "github_workflow_run_list",
         "github_branch_list",

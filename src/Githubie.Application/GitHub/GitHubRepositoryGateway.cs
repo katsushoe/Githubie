@@ -41,6 +41,28 @@ public sealed class GitHubRepositoryGateway(
             repository, options.GitHubOwner, options.GitHubRepo, description, cancellationToken);
     }
 
+    public async Task<GitHubResult<GitHubRepositoryTopics>> GetRepositoryTopicsAsync(
+        string repository, CancellationToken cancellationToken)
+    {
+        var resolved = Resolve(repository);
+        if (resolved.Error is not null) return GitHubResult<GitHubRepositoryTopics>.Failure(resolved.Error.Value);
+        var options = resolved.Options!;
+        return await _apiClient.GetRepositoryTopicsAsync(repository, options.GitHubOwner, options.GitHubRepo, cancellationToken);
+    }
+
+    public async Task<GitHubResult<GitHubRepositoryTopics>> ReplaceRepositoryTopicsAsync(
+        string repository, IReadOnlyList<string> topics, CancellationToken cancellationToken)
+    {
+        if (!GitHubRepositoryTopicRules.IsValid(topics, out var reason))
+            return GitHubResult<GitHubRepositoryTopics>.Failure(GitHubError.RepositoryTopicsInvalid, reason);
+
+        var resolved = Resolve(repository);
+        if (resolved.Error is not null) return GitHubResult<GitHubRepositoryTopics>.Failure(resolved.Error.Value);
+        var options = resolved.Options!;
+        return await _apiClient.ReplaceRepositoryTopicsAsync(
+            repository, options.GitHubOwner, options.GitHubRepo, topics, cancellationToken);
+    }
+
     public async Task<GitHubResult<GitHubWorkflowDispatchInfo>> DispatchWorkflowAsync(
         string repository, GitHubWorkflowDispatchRequest request, CancellationToken cancellationToken)
     {

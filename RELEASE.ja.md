@@ -2,6 +2,18 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 2.2.7.0
+
+- リポジトリのTopics（GitHubのAbout欄に出る分類ラベル）を扱う `github_repository_topics_get` と `github_repository_topics_update` を追加しました（Cupperからの依頼、CR-2026-12-16-repository-topics）。
+  - `github_repository_topics_get(repository)` は `{owner, repo, topics[]}` を返します。
+  - `github_repository_topics_update(repository, topics[])` は、GitHubの `PUT /repos/{owner}/{repo}/topics` と同じく、Topicsを配列で丸ごと置き換えます。空の配列で全削除です。応答は取得と同じ形で、GitHubに保存されたTopicsを返します。
+  - 各Topicは英小文字・数字・ハイフンだけの1〜50文字で、先頭は英小文字か数字です。最大20件で、重複は使えません。不正な値はGitHubへ送らずに `repository_topics_invalid`（`not_executed`）を返し、診断に最初の不正なTopicの位置（index）を示します。
+  - 更新のAssertion ScopeはDescription更新と同じ（`provider.githubie.repository.description.write`）で、監査ログにも同じように記録します。Desktop承認は求めません。
+  - CLI: `githubie repo topics get <repository>`、`githubie repo topics update <repository> <topic>...`。全削除はtopicの代わりに `--clear` を指定します。
+  - `github_provider_capabilities` は `repository_topics: true` を返します。
+- この版のMSIは未署名です。起動時の自動更新では適用されないため、更新するにはMSIを手動で導入してください。
+- 検証: 自動テスト1,185件。Domain・Application・CLI・Serverはすべて合格しました。Infrastructureでは、全体実行のたびに実際のgitを使う統合テストが数件失敗し（失敗するテストは毎回異なります）、それぞれ単独で再実行すると合格しました。今回の変更はgit操作に触れていません。
+
 ## 2.2.6.4
 
 - `github_provider_capabilities` が、未登録でも形式の正しいRepository IDに対して機能一覧を返すようにしました。これにより、`github_repository_create` の前に `repository_create` を確認できます（Moyaiからの依頼、CR-2026-12-12-provider-capabilities-before-create）。これまでは `repository_not_found` で失敗していましたが、`github_repository_create` に渡すIDは必ず未登録です。

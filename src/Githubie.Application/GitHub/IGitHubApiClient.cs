@@ -18,6 +18,13 @@ public interface IGitHubApiClient
     Task<GitHubResult<GitHubRepositoryInfo>> UpdateRepositoryDescriptionAsync(
         string repositoryId, string owner, string repo, string description, CancellationToken cancellationToken);
 
+    Task<GitHubResult<GitHubRepositoryTopics>> GetRepositoryTopicsAsync(
+        string repositoryId, string owner, string repo, CancellationToken cancellationToken);
+
+    /// <summary>Topicsを指定した一覧で丸ごと置き換えます。空の一覧は全削除です。</summary>
+    Task<GitHubResult<GitHubRepositoryTopics>> ReplaceRepositoryTopicsAsync(
+        string repositoryId, string owner, string repo, IReadOnlyList<string> topics, CancellationToken cancellationToken);
+
     Task<GitHubResult<bool>> DispatchWorkflowAsync(
         string repositoryId, string owner, string repo, GitHubWorkflowDispatchRequest request, CancellationToken cancellationToken);
 

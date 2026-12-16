@@ -129,11 +129,22 @@ public sealed class GithubieToolResultMapperTests
         data.GetProperty("fast_forward").GetBoolean().Should().BeFalse();
     }
 
+    [Fact]
+    public void RepositoryTopicsInvalid_IsNotExecutedAndKeepsDiagnostic()
+    {
+        var result = GithubieToolResultMapper.Map("repository_topics_update", "sample",
+            GitHubResult<GitHubRepositoryTopics>.Failure(GitHubError.RepositoryTopicsInvalid, "Topic at index 1 is a duplicate."));
+        result.Error!.Code.Should().Be("repository_topics_invalid");
+        result.Error.Outcome.Should().Be("not_executed");
+        result.Error.Diagnostic.Should().Contain("index 1");
+    }
+
     private static readonly IReadOnlyDictionary<GitHubError, string> ExpectedGitHubCodes = new Dictionary<GitHubError, string>
     {
         [GitHubError.RepositoryNotFound] = "repository_not_found",
         [GitHubError.RepositoryAlreadyExists] = "repository_already_exists",
         [GitHubError.RepositoryDescriptionInvalid] = "repository_description_invalid",
+        [GitHubError.RepositoryTopicsInvalid] = "repository_topics_invalid",
         [GitHubError.BranchSourceInvalid] = "branch_source_invalid",
         [GitHubError.BranchSourceNotFound] = "branch_source_not_found",
         [GitHubError.WorkflowNotAllowed] = "workflow_not_allowed",

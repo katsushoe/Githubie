@@ -304,6 +304,27 @@ public sealed class GithubieMcpTools(
         return GithubieToolResultMapper.Map("repository_description_update", repository, result);
     }
 
+    [McpServerTool(Name = "github_repository_topics_get", ReadOnly = true, UseStructuredContent = true)]
+    [Description("登録済みリポジトリのTopics（About欄の分類ラベル）を取得します。")]
+    public async Task<GithubieToolResult<GitHubRepositoryTopics>> GetRepositoryTopicsAsync(
+        [Description("Githubie内部のRepository ID")] string repository,
+        CancellationToken cancellationToken)
+    {
+        var result = await gitHubGateway.GetRepositoryTopicsAsync(repository, cancellationToken);
+        return GithubieToolResultMapper.Map("repository_topics_get", repository, result);
+    }
+
+    [McpServerTool(Name = "github_repository_topics_update", Destructive = true, UseStructuredContent = true)]
+    [Description("登録済みリポジトリのTopicsを指定した一覧で丸ごと置き換えます。空の配列で全削除します。各Topicは英小文字・数字・ハイフン（先頭は英小文字か数字）で50文字以下、最大20件です。")]
+    public async Task<GithubieToolResult<GitHubRepositoryTopics>> UpdateRepositoryTopicsAsync(
+        [Description("Githubie内部のRepository ID")] string repository,
+        [Description("置き換え後のTopics一覧。空の配列で全削除")] string[] topics,
+        CancellationToken cancellationToken)
+    {
+        var result = await gitHubGateway.ReplaceRepositoryTopicsAsync(repository, topics, cancellationToken);
+        return GithubieToolResultMapper.Map("repository_topics_update", repository, result);
+    }
+
     [McpServerTool(Name = "github_workflow_dispatch", Destructive = true, UseStructuredContent = true)]
     [Description("許可済みGitHub Actions workflowを許可ref・検証済みinputsで起動し、対応runを一意に特定します。")]
     public async Task<GithubieToolResult<GitHubWorkflowDispatchInfo>> DispatchWorkflowAsync(
@@ -456,6 +477,7 @@ public sealed class GithubieMcpTools(
                 branchProtectionGateway is not null, branchProtectionGateway is not null)
             {
                 RepositoryMerge = true,
+                RepositoryTopics = true,
                 PullRequestPublishCreate = publicationService is not null,
                 PullRequestPublishStatus = publicationService is not null,
                 RepositoryRegistered = registered,

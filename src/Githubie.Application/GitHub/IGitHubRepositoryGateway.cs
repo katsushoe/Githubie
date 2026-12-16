@@ -11,6 +11,12 @@ public interface IGitHubRepositoryGateway
     Task<GitHubResult<GitHubRepositoryInfo>> UpdateRepositoryDescriptionAsync(
         string repository, string description, CancellationToken cancellationToken);
 
+    Task<GitHubResult<GitHubRepositoryTopics>> GetRepositoryTopicsAsync(string repository, CancellationToken cancellationToken);
+
+    /// <summary>Topicsを指定した一覧で丸ごと置き換えます。空の一覧は全削除です。</summary>
+    Task<GitHubResult<GitHubRepositoryTopics>> ReplaceRepositoryTopicsAsync(
+        string repository, IReadOnlyList<string> topics, CancellationToken cancellationToken);
+
     Task<GitHubResult<GitHubWorkflowDispatchInfo>> DispatchWorkflowAsync(
         string repository, GitHubWorkflowDispatchRequest request, CancellationToken cancellationToken);
 
