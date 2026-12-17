@@ -117,7 +117,7 @@ public sealed class GitCommandClientIntegrationTests
         (await client.GetHeadAsync(repository.Root, cancellationToken)).StandardOutput.Trim().Should().NotBe(expectedHead);
         (await client.GetStatusAsync(repository.Root, cancellationToken)).StandardOutput.Should().BeEmpty();
         var committedFile = await new ProcessExecutor().ExecuteAsync(repository.Root, "git", ["show", "HEAD:japanese.txt"], null,
-            TimeSpan.FromSeconds(10), cancellationToken);
+            TestGitTimeout.Value, cancellationToken);
         committedFile.IsSuccess.Should().BeTrue(committedFile.StandardError);
         committedFile.StandardOutput.Should().Contain("一つ目の選択後").And.Contain("二つ目の選択後");
     }
