@@ -39,6 +39,8 @@ Production commands use only `<install-root>\config\githubie.json`. `--config` m
 | `githubie repo status <repository>` | Reads current branch, HEAD, ahead/behind, and working-tree state |
 | `githubie repo description get <repository>` | Gets the repository description |
 | `githubie repo description update <repository> <description>` | Updates the description; an empty string removes it |
+| `githubie repo topics get <repository>` | Gets the repository topics |
+| `githubie repo topics update <repository> <topic>...` | Replaces all topics with the given list; use `--clear` instead of topics to remove all |
 | `githubie repo rename <old> <new>` | Atomically migrates repository configuration and its encrypted token to a new ID |
 | `githubie issue list <repository> [--state open|closed]` | Lists issues, excluding pull requests; omitting state returns all states |
 | `githubie issue get <repository> <number>` | Gets issue details; a pull-request number returns `IssueNotFound` |
@@ -97,6 +99,7 @@ The error object also contains `common_code`, `outcome`, `retryable`, `suggested
 | `github_repository_commit_selected` | `repository`, `message`, `expected_head`, `patch` | Commit only the supplied patch on the current attached branch; reject staged changes or branch/HEAD races, preserve unselected edits and return `branch`/`commit_sha` |
 | `github_repository_merge` | `repository`, `branch`, `expected_head`, `source_kind`, `source`, `expected_source_sha`, `fast_forward`, `message?`, `resolutions?` | Merge an explicit source (`source_kind` = `branch`, `remote_branch` such as `origin/main`, `tag` or `commit` with a 40-character SHA) into the checked-out local branch. Requires a clean working tree (including untracked files), an attached `branch` with `expected_head`, and a source resolving to `expected_source_sha`. `fast_forward` is `allow`, `never` or `only`. Never pushes. A conflict aborts by default without changing the working tree, index or HEAD and returns `merge_conflict` with the conflicted paths in `error.candidates`; it commits only when `resolutions` gives every conflicted path a `choice` of `current`, `source` or `content` (with the resolved full text). Branches in `protected_branches` are rejected. Returns `branch`, `commit_sha`, `parents`, `fast_forward`, `previous_head`, `source_sha` and `resolved_paths`. Errors: `merge_request_invalid`, `merge_source_not_found`, `expected_source_mismatch`, `expected_head_mismatch`, `current_branch_changed`, `detached_head`, `working_tree_dirty`, `nothing_to_merge`, `fast_forward_not_possible`, `merge_conflict`, `merge_resolution_invalid`, `protected_branch`. Requires Git 2.38 or later |
 | `github_repository_description_get` | `repository` | Repository description from GitHub |
+| `github_repository_topics_get` | `repository` | Repository topics from GitHub as `{owner, repo, topics[]}` |
 | `github_workflow_run_get` | `repository`, `run_id` | Workflow run status and metadata without logs |
 | `github_workflow_run_list` | `repository`, optional filters, `limit` | Up to 100 workflow runs without logs |
 | `github_branch_list` | `repository` | Remote branches visible to the stored token |
@@ -130,6 +133,7 @@ The error object also contains `common_code`, `outcome`, `retryable`, `suggested
 | `github_repository_relocate` | `repository`, `local_root` | After desktop approval, changes only the registered local root and applies it without a restart. The new root must exist, contain Git metadata, have no junction or symlink in its path, and its registered remote (or, when the stored remote is empty, an HTTPS remote) must point to the registered GitHub repository; otherwise `reparse_point_detected`, `remote_mismatch`, `remote_https_required`, or `repository_not_registered`. Token, branch policy, commit author, and Moyai mapping are kept. CLI: `githubie repo relocate <repository> <local-root>` |
 | `github_repository_rename` | `old_repository`, `new_repository` | Migrates configuration and encrypted token together; keeps the old ID usable if migration fails |
 | `github_repository_description_update` | `repository`, `description` | Patches only `description`; empty string removes it; maximum 350 characters |
+| `github_repository_topics_update` | `repository`, `topics[]` | Replaces all topics with the array (`PUT /topics`); an empty array removes all. Each topic is 1–50 lowercase letters, digits or hyphens starting with a letter or digit; at most 20, no duplicates. Invalid input returns `repository_topics_invalid` without calling GitHub. Same assertion scope as description update. Capability: `repository_topics` |
 | `github_workflow_dispatch` | `repository`, `workflow`, `ref`, `inputs` | Dispatches only configured workflows and correlates exactly one new run |
 | `github_fetch` | `repository` | Updates remote-tracking refs |
 | `github_pull` | `repository`, `branch` | Fast-forwards an allowed branch; rejects divergent history |

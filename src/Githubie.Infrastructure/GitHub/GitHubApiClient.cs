@@ -114,6 +114,38 @@ public sealed partial class GitHubApiClient(HttpClient httpClient, IApiTokenStor
         return GitHubResult<GitHubRepositoryInfo>.Success(new GitHubRepositoryInfo(owner, repo, body.DefaultBranch, body.Description));
     }
 
+    public async Task<GitHubResult<GitHubRepositoryTopics>> GetRepositoryTopicsAsync(
+        string repositoryId, string owner, string repo, CancellationToken cancellationToken)
+    {
+        var response = await SendAsync(repositoryId, HttpMethod.Get, $"repos/{owner}/{repo}/topics", null, cancellationToken);
+        if (!response.IsSuccess) return GitHubResult<GitHubRepositoryTopics>.FailureFrom(response);
+        return await ReadTopicsAsync(response.Value!, owner, repo, cancellationToken);
+    }
+
+    public async Task<GitHubResult<GitHubRepositoryTopics>> ReplaceRepositoryTopicsAsync(
+        string repositoryId, string owner, string repo, IReadOnlyList<string> topics, CancellationToken cancellationToken)
+    {
+        var response = await SendAsync(
+            repositoryId, HttpMethod.Put, $"repos/{owner}/{repo}/topics", null, cancellationToken,
+            jsonBody: new RepositoryTopicsBody(topics),
+            unprocessableError: GitHubError.RepositoryTopicsInvalid);
+        if (!response.IsSuccess)
+        {
+            var error = response.Error == GitHubError.PermissionDenied ? GitHubError.TokenScopeMissing : response.Error!.Value;
+            return GitHubResult<GitHubRepositoryTopics>.Failure(error, response.Diagnostic, response.HttpStatus);
+        }
+        return await ReadTopicsAsync(response.Value!, owner, repo, cancellationToken);
+    }
+
+    private static async Task<GitHubResult<GitHubRepositoryTopics>> ReadTopicsAsync(
+        HttpResponseMessage response, string owner, string repo, CancellationToken cancellationToken)
+    {
+        var body = await ReadAsync<RepositoryTopicsBody>(response, cancellationToken);
+        if (body?.Names is null || body.Names.Any(name => string.IsNullOrEmpty(name)))
+            return GitHubResult<GitHubRepositoryTopics>.Failure(GitHubError.InvalidResponse);
+        return GitHubResult<GitHubRepositoryTopics>.Success(new GitHubRepositoryTopics(owner, repo, body.Names.ToArray()));
+    }
+
     public async Task<GitHubResult<bool>> DispatchWorkflowAsync(
         string repositoryId, string owner, string repo, GitHubWorkflowDispatchRequest request, CancellationToken cancellationToken)
     {
@@ -961,6 +993,8 @@ public sealed partial class GitHubApiClient(HttpClient httpClient, IApiTokenStor
         string? Description);
 
     private sealed record RepositoryDescriptionUpdate(string Description);
+
+    private sealed record RepositoryTopicsBody(IReadOnlyList<string>? Names);
 
     private sealed record WorkflowDispatchBody(string Ref, IReadOnlyDictionary<string, string> Inputs);
 

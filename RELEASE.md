@@ -2,6 +2,18 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 2.2.7.0
+
+- Added `github_repository_topics_get` and `github_repository_topics_update` for repository topics, the labels in the GitHub About section (requested by Cupper, CR-2026-12-16-repository-topics).
+  - `github_repository_topics_get(repository)` returns `{owner, repo, topics[]}`.
+  - `github_repository_topics_update(repository, topics[])` replaces all topics with the array, as GitHub's `PUT /repos/{owner}/{repo}/topics` does. An empty array removes all topics. The response has the same shape and holds the topics GitHub stored.
+  - Each topic must be 1–50 lowercase letters, digits or hyphens, starting with a letter or digit, with at most 20 topics and no duplicates. Invalid input returns `repository_topics_invalid` (`not_executed`) without calling GitHub, and the diagnostic names the index of the first invalid topic.
+  - The update uses the same assertion scope as description update (`provider.githubie.repository.description.write`) and is recorded in the audit log in the same way. It does not ask for Desktop approval.
+  - CLI: `githubie repo topics get <repository>` and `githubie repo topics update <repository> <topic>...`. To remove all topics, use `--clear` instead of topics.
+  - `github_provider_capabilities` reports `repository_topics: true`.
+- This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
+- Validation: 1,185 automated tests. Domain, Application, CLI and Server passed in full. In Infrastructure, a few real-Git integration tests failed in each full run, a different few each time, and each of them passed when run again on its own. This change does not touch Git operations.
+
 ## 2.2.6.4
 
 - `github_provider_capabilities` now answers for a well-formed Repository ID that is not registered, so a consumer can check `repository_create` before calling `github_repository_create` (requested by Moyai, CR-2026-12-12-provider-capabilities-before-create). Previously it failed with `repository_not_found`, and the ID passed to `github_repository_create` is always unregistered.

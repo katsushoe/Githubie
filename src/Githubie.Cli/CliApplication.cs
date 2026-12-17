@@ -110,6 +110,8 @@ public static class CliApplication
               repo settings update --file <arguments.json>
               repo description get <repository>
               repo description update <repository> <description>
+              repo topics get <repository>
+              repo topics update <repository> <topic>... | --clear
               repo rename <old-repository> <new-repository>
               repo relocate <repository> <local-root>
               issue list <repository> [--state open|closed]

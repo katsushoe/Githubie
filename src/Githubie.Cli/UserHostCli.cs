@@ -174,6 +174,11 @@ internal static class UserHostCli
         ["repo", "settings", "update", "--file", var path] => Call("github_repository_settings_update", ParseArguments(File.ReadAllText(path))),
         ["repo", "description", "get", var repository] => Call("github_repository_description_get", new { repository }),
         ["repo", "description", "update", var repository, var description] => Call("github_repository_description_update", new { repository, description }),
+        ["repo", "topics", "get", var repository] => Call("github_repository_topics_get", new { repository }),
+        // 全削除は誤操作を避けるため、空の一覧ではなく明示の--clearで指定します。
+        ["repo", "topics", "update", var repository, "--clear"] => Call("github_repository_topics_update", new { repository, topics = Array.Empty<string>() }),
+        ["repo", "topics", "update", var repository, .. var topics] when topics.Length > 0 && !topics.Contains("--clear")
+            => Call("github_repository_topics_update", new { repository, topics }),
         ["repo", "rename", var old_repository, var new_repository] => Call("github_repository_rename", new { old_repository, new_repository }),
         ["repo", "relocate", var repository, var local_root] => Call("github_repository_relocate", new { repository, local_root }),
         ["pr", "publish-create", "--file", var path] => Call("github_pr_publish_create", ParseArguments(File.ReadAllText(path))),

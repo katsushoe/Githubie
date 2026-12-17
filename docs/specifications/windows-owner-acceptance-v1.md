@@ -90,6 +90,8 @@ The companion `owner-operation-capabilities.json` and the table below enumerate 
 | `github_repository_rename` | none |
 | `github_repository_settings_get` | `repository_settings_read` |
 | `github_repository_settings_update` | `repository_settings_update` |
+| `github_repository_topics_get` | `repository_topics` |
+| `github_repository_topics_update` | `repository_topics` |
 | `github_repository_stash_apply` | `repository_stash_apply` |
 | `github_repository_stash_drop` | `repository_stash_drop` |
 | `github_repository_stash_list` | `repository_stash_list` |

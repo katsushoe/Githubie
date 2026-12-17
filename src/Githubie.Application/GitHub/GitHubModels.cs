@@ -2,6 +2,9 @@
 
 public sealed record GitHubRepositoryInfo(string Owner, string Repo, string DefaultBranch, string? Description);
 
+/// <summary>GitHub上のRepository Topics（About欄の分類ラベル）です。</summary>
+public sealed record GitHubRepositoryTopics(string Owner, string Repo, IReadOnlyList<string> Topics);
+
 /// <summary>GitHub上に新規作成したRepositoryです。</summary>
 public sealed record GitHubCreatedRepository(string Owner, string Repo, bool Private, string HtmlUrl, string CloneUrl);
 
@@ -63,6 +66,9 @@ public sealed record GitHubProviderCapabilities(
 
     public bool PullRequestPublishCreate { get; init; }
     public bool PullRequestPublishStatus { get; init; }
+
+    /// <summary>`github_repository_topics_get`／`github_repository_topics_update`への対応表明です。</summary>
+    public bool RepositoryTopics { get; init; }
 
     /// <summary>
     /// 問い合わせたRepository IDがGithubieに登録済みかを示します。未登録でも形式の正しいIDなら、
