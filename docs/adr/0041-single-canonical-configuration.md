@@ -1,6 +1,6 @@
 # ADR 0041: One machine configuration file
 
-Status: Accepted, 2026-10-25, by explicit user instruction. This supersedes ADR0040's per-profile application/host/startup configuration decision.
+Status: Accepted, 2026-10-25, by explicit user instruction. This supersedes ADR0040's per-profile application/host/startup configuration decision. The HKCU startup entry described below was replaced by a logon task in [ADR0055](0055-logon-task-autostart.md).
 
 ## Context
 

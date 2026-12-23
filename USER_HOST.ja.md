@@ -14,11 +14,11 @@ Githubie 2.0は、ログオンユーザーの1つのプロセスでHTTPホスト
 .\Install-UserHost.ps1 -MsiPath .\Githubie-2.1.0.0-win-x64.msi -InstallRoot "D:\Apps With Spaces\Githubie"
 ```
 
-MSI実行だけがUAC昇格します。別の管理者がUACを承認しても、ユーザー設定は元のSID・Windowsセッションで続行します。正本JSONの自動起動設定（新規正本では既定ON）をHKCUへ反映して読戻しを確認し、更新・修復では正本JSONの user_host.autostart_enabled=false を維持します。UAC取消、MSI失敗、導入版不一致、ユーザー変更、読戻し失敗は導入未完了です。MSIによるバイナリ配置だけをユーザー設定の完了とは扱いません。新規MSIはコーディネーターのユーザー設定未完了プロパティを必須にします。
+MSI実行だけがUAC昇格します。別の管理者がUACを承認しても、ユーザー設定は元のSID・Windowsセッションで続行します。正本JSONの自動起動設定（新規正本では既定ON）を現在ユーザーのログオンタスクへ反映して読戻しを確認し、更新・修復では正本JSONの user_host.autostart_enabled=false を維持します。UAC取消、MSI失敗、導入版不一致、ユーザー変更、読戻し失敗は導入未完了です。MSIによるバイナリ配置だけをユーザー設定の完了とは扱いません。新規MSIはコーディネーターのユーザー設定未完了プロパティを必須にします。
 
 コーディネーターはCLIの初回起動待機でreadyを確認できなかった場合、最大60秒の追加待機で現在ユーザーのホスト制御応答を確認します。追加待機でも確認できなければ導入工程は未完了です。待機終了だけでホスト停止とは判断せず、再実行前に `githubie host status` とログを確認してください。
 
-管理配布では、管理者が `GITHUBIE_USER_SETUP_PENDING=1 GITHUBIE_TARGET_SID=<対象SID>` でMSIを配置し、同じ配布工程内で対象ユーザーの非昇格セッションから `Install-UserHost.ps1 -UserSetupOnly -Quiet` を実行します。Session 0/Systemから別ユーザーのHKCUを登録しません。ユーザー工程の読戻しが成功するまで配布完了にしないでください。`-Quiet` でも自動起動を登録・確認しますが、現在のホストは起動しません。
+管理配布では、管理者が `GITHUBIE_USER_SETUP_PENDING=1 GITHUBIE_TARGET_SID=<対象SID>` でMSIを配置し、同じ配布工程内で対象ユーザーの非昇格セッションから `Install-UserHost.ps1 -UserSetupOnly -Quiet` を実行します。Session 0/Systemから別ユーザーのログオンタスクを登録しません。ユーザー工程の読戻しが成功するまで配布完了にしないでください。`-Quiet` でも自動起動を登録・確認しますが、現在のホストは起動しません。
 
 更新時は旧 `Githubie` Windows Serviceを削除し、旧 `<install-root>\config`・`data`・暗号化Token・ログを保全します。**正本JSONは共有しますが、旧共有DB・Tokenは新規ユーザープロフィールへ自動取り込みしません。** Repositoryは再登録し、Tokenは専用画面で再入力してください。共有DBやLocalMachine形式のDPAPIデータをユーザープロフィールへコピーしないでください。
 
@@ -33,7 +33,7 @@ MSI実行だけがUAC昇格します。別の管理者がUACを承認しても�
 | 識別情報 | `profile.json`：schema・プロフィールUUID・所有者SID |
 | ホスト設定 | `<install-root>\config\githubie.json`：`user_host.moyai_integration`・`user_host.direct_unrestricted` |
 | HTTP設定 | 同じ正本JSONの `mcp_port`・`mcp_path`・Provider信頼設定 |
-| 自動起動の選択 | 同じ正本JSONの `user_host.autostart_enabled`（既定true）。現在ユーザーのHKCUへ反映 |
+| 自動起動の選択 | 同じ正本JSONの `user_host.autostart_enabled`（既定true）。現在ユーザーのログオンタスクへ反映 |
 | Repositoryと保護Token | `data\githubie.db`：登録時に同じSQLiteトランザクションで確定 |
 | 接続情報 | `data\connection.json`：schema 1メタデータと保護済み資格。起動ごとに更新し、ホスト停止時に削除 |
 | ログ・起動記録 | `logs`・`data\host-state.json`：最後に起動したホストプロセスの起動結果（`initializing`・`ready`・`failed`）を、PIDとプロセス名とともに記録します。停止時には書き換えないため、停止後も `ready` が残ることがあります。稼働の判定には使わず、`data\connection.json` と `githubie host status` で判断してください。 |
@@ -53,6 +53,8 @@ githubie logs
 ```
 
 自動起動の変更は次回ログオンに反映し、現在のホストの停止・再起動とは独立して保存します。停止・再起動で選択は変わりません。古い自動起動エントリが残った場合も、業務サービス開始前に保存済み選択へ整合させます。トレイでも自動起動切替・再起動ができます。ログオフではホストと所有する入力画面をキャンセルし、期限付きで停止します。
+
+自動起動には、タスクスケジューラのルートにある `Githubie.UserHost-<ユーザーSID>` を使います。現在ユーザーのログオン時に通常の権限で起動し、エクスプローラーを介しません。2.2.7.0以前のHKCU `Run` の `Githubie.UserHost` は、ユーザー設定・次回の自動起動・ON/OFF変更のいずれかでタスクへ移行し、タスクの読戻しを確認してから削除します。タスクスケジューラでこのタスクを無効にすると、自動起動はOFFとして扱われます。2.2.7.0以前へ戻す場合は、二重起動を避けるため先に `githubie autostart off` を実行してください。
 
 ### トレイのServerメニュー
 
@@ -136,7 +138,7 @@ native clientはredirectを禁止します。明示的な所有者拒否で、�
 
 読込・保存先は `<install-root>\config\githubie.json` だけです。`user_host` に `moyai_integration`（省略時false）・`direct_unrestricted`（false）・`autostart_enabled`（true）を保存します。`direct_unrestricted=true` には `moyai_integration=true` が必要です。旧起動モード引数はJSONで有効な値の再指定だけを許可します。旧プロフィール内の `githubie.json`・`host.json`・`startup.json` は読まず、新規作成・自動統合もしません。
 
-共有の自動起動設定は、setup/logon時に現在ユーザーのHKCUへ反映します。ON/OFF変更には正本ファイルの書込権限が必要です。他のJSON設定は保持し、保存・読戻し失敗時はHKCUを元に戻します。他ユーザーは次のsetup/logon時に反映します。MSIは正本がない場合だけ初期JSONを作り、更新・アンインストール時も既存内容を保持します。旧1.x読込処理は新しい `user_host` を認識しないため、実機切替時に確認してください。既存正本をサンプルで上書きしないでください。判断の正本は[ADR0041](docs/adr/0041-single-canonical-configuration.md)です。識別・接続・DBファイルは実行データであり、別の本体設定ではありません。
+共有の自動起動設定は、setup/logon時に現在ユーザーのログオンタスク（タスクスケジューラの `Githubie.UserHost-<ユーザーSID>`）へ反映します。ON/OFF変更には正本ファイルの書込権限が必要です。他のJSON設定は保持し、保存・読戻し失敗時はタスクを元に戻します。他ユーザーは次のsetup/logon時に反映します。MSIは正本がない場合だけ初期JSONを作り、更新・アンインストール時も既存内容を保持します。旧1.x読込処理は新しい `user_host` を認識しないため、実機切替時に確認してください。既存正本をサンプルで上書きしないでください。判断の正本は[ADR0041](docs/adr/0041-single-canonical-configuration.md)と[ADR0055](docs/adr/0055-logon-task-autostart.md)です。識別・接続・DBファイルは実行データであり、別の本体設定ではありません。
 
 
 

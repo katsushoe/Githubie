@@ -191,7 +191,7 @@ public sealed class CurrentBranchCommitTests
             if (attemptedSwitch is null && arguments.Contains("write-tree"))
                 attemptedSwitch = await new ProcessExecutor().ExecuteAsync(repository.Root, "git",
                     ["symbolic-ref", "HEAD", "refs/heads/other"], GitEnvironmentSanitizer.BuildBaseEnvironment(),
-                    TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+                    TestGitTimeout.Value, TestContext.Current.CancellationToken);
         });
         var result = await new GitCommandClient(executor, "unused.exe").CommitCurrentBranchAsync(repository.Root,
             "guarded", "Writer", "writer@example.invalid", "develop", repository.Head, selected ? Patch : null, TestContext.Current.CancellationToken);
@@ -281,7 +281,7 @@ public sealed class CurrentBranchCommitTests
         public async Task<string> Git(params string[] arguments)
         {
             var result = await new ProcessExecutor().ExecuteAsync(Root, "git", arguments,
-                GitEnvironmentSanitizer.BuildBaseEnvironment(), TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+                GitEnvironmentSanitizer.BuildBaseEnvironment(), TestGitTimeout.Value, TestContext.Current.CancellationToken);
             result.IsSuccess.Should().BeTrue(result.StandardError);
             return result.StandardOutput.Trim();
         }

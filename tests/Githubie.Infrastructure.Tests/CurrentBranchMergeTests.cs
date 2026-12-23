@@ -416,14 +416,14 @@ public sealed class CurrentBranchMergeTests
         private async Task<string> GitAllowFailure(params string[] arguments)
         {
             var result = await new ProcessExecutor().ExecuteAsync(Root, "git", arguments,
-                GitEnvironmentSanitizer.BuildBaseEnvironment(), TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+                GitEnvironmentSanitizer.BuildBaseEnvironment(), TestGitTimeout.Value, TestContext.Current.CancellationToken);
             return result.IsSuccess ? result.StandardOutput.Trim() : $"exit:{result.ExitCode}";
         }
 
         private static async Task<string> Run(string directory, params string[] arguments)
         {
             var result = await new ProcessExecutor().ExecuteAsync(directory, "git", arguments,
-                GitEnvironmentSanitizer.BuildBaseEnvironment(), TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+                GitEnvironmentSanitizer.BuildBaseEnvironment(), TestGitTimeout.Value, TestContext.Current.CancellationToken);
             result.IsSuccess.Should().BeTrue(result.StandardError);
             return result.StandardOutput.Trim();
         }

@@ -1,7 +1,6 @@
 ﻿using System.Runtime.Versioning;
 using System.Text.Json;
 using Githubie.Application.Configuration;
-using Microsoft.Win32;
 
 namespace Githubie.Infrastructure.Configuration;
 
@@ -9,8 +8,6 @@ namespace Githubie.Infrastructure.Configuration;
 [SupportedOSPlatform("windows")]
 public sealed class UserAutostart
 {
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string EntryName = "Githubie.UserHost";
     private readonly string _preferencePath;
     private readonly string _command;
     private readonly IUserStartupRegistration _registration;
@@ -21,7 +18,8 @@ public sealed class UserAutostart
         _preferencePath = preferencePath ?? GithubieConfigurationPath.Resolve(null,
             Path.GetDirectoryName(Path.GetFullPath(hostExecutablePath))!);
         _command = $"\"{Path.GetFullPath(hostExecutablePath)}\" --user-host --autostart";
-        _registration = registration ?? new CurrentUserRegistration();
+        _registration = registration ?? new MigratingStartupRegistration(_command,
+            new ScheduledTaskStartupRegistration(), new RunKeyStartupRegistration());
     }
 
     public bool IsEnabled()
@@ -80,21 +78,5 @@ public sealed class UserAutostart
             return enabled;
         }
         catch { _registration.Write(existing); throw; }
-    }
-
-    private sealed class CurrentUserRegistration : IUserStartupRegistration
-    {
-        public string? Read()
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-            return key?.GetValue(EntryName) as string;
-        }
-
-        public void Write(string? command)
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);
-            if (command is null) key.DeleteValue(EntryName, throwOnMissingValue: false);
-            else key.SetValue(EntryName, command, RegistryValueKind.String);
-        }
     }
 }

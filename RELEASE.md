@@ -2,6 +2,15 @@
 
 [English](RELEASE.md) | [日本語](RELEASE.ja.md)
 
+## 2.2.8.0
+
+- Sign-in startup now uses a per-user Task Scheduler logon task, `Githubie.UserHost-<user SID>`, instead of the HKCU `Run` entry. Explorer processes `Run` entries, so the tray did not start when Explorer crashed during sign-in.
+  - The task runs with the user's normal privileges and needs no elevation to register. It has no execution time limit and also starts on battery.
+  - The old entry is moved automatically during user setup, the next automatic start or an ON/OFF change. It is deleted only after the task has been read back. The saved ON/OFF choice is unchanged.
+  - Before returning to 2.2.7.0 or earlier, run `githubie autostart off` to avoid a double start.
+- This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
+- Validation: 1,196 automated tests; all passed except one integration test that uses real git, which passed when rerun by itself. This change does not touch git operations. On Windows, an upgrade from 2.2.7.0 moved the old entry to the task and kept the configuration unchanged, and the host started from the task. Startup at an actual sign-in has not been checked yet.
+
 ## 2.2.7.0
 
 - Added `github_repository_topics_get` and `github_repository_topics_update` for repository topics, the labels in the GitHub About section (requested by Cupper, CR-2026-12-16-repository-topics).

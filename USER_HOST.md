@@ -18,7 +18,7 @@ Only MSI execution requests UAC elevation. Another administrator may approve UAC
 
 If the CLI's initial startup wait does not confirm readiness, the coordinator checks the current user's host control response for up to 60 additional seconds. Setup remains incomplete if readiness is still unconfirmed. A timeout does not establish that the host has stopped; check `githubie host status` and logs before retrying.
 
-For managed deployment, the administrator may stage MSI binaries with `GITHUBIE_USER_SETUP_PENDING=1 GITHUBIE_TARGET_SID=<intended SID>`. Finish the same deployment by running `Install-UserHost.ps1 -UserSetupOnly -Quiet` in that intended non-elevated user's session. Session 0/System installation cannot register another user's HKCU startup. Do not mark a managed installation complete until the user phase succeeds. `-Quiet` does not start the current host; the sign-in entry is still registered and verified.
+For managed deployment, the administrator may stage MSI binaries with `GITHUBIE_USER_SETUP_PENDING=1 GITHUBIE_TARGET_SID=<intended SID>`. Finish the same deployment by running `Install-UserHost.ps1 -UserSetupOnly -Quiet` in that intended non-elevated user's session. Session 0/System installation cannot register another user's logon task. Do not mark a managed installation complete until the user phase succeeds. `-Quiet` does not start the current host; the sign-in entry is still registered and verified.
 
 Upgrade removes the legacy `Githubie` Windows Service. It preserves the legacy `<install-root>\config`, `data`, encrypted token files and logs. **The canonical JSON is shared; a fresh user profile does not import the old machine database or token blobs.** Re-register repositories and re-enter tokens through the dedicated UI. Do not copy the old shared database or machine-scope DPAPI blobs into a user profile.
 
@@ -33,7 +33,7 @@ The profile root is the Windows LocalApplicationData known folder plus `Akatsuki
 | Identity | `profile.json`: schema, profile UUID and owner SID |
 | Host settings | `<install-root>\config\githubie.json`: `user_host.moyai_integration`, `user_host.direct_unrestricted` |
 | HTTP settings | The same canonical JSON: `mcp_port`, `mcp_path`, optional Provider trust |
-| Startup preference | The same canonical JSON: `user_host.autostart_enabled` (default true); applied to the current user's HKCU |
+| Startup preference | The same canonical JSON: `user_host.autostart_enabled` (default true); applied to the current user's logon task |
 | Repositories and protected tokens | `data\githubie.db`, single SQLite transaction for registration |
 | Connection discovery | `data\connection.json`, schema 1 metadata and a protected credential, rotated each host start and removed when the host stops |
 | Logs / startup record | `logs`, `data\host-state.json`: the startup result (`initializing`, `ready` or `failed`) of the most recently started host process with its PID and process name. A stop does not rewrite it, so `ready` can remain after the host stops. It is not a liveness signal: decide whether the host is running from `data\connection.json` and `githubie host status`. |
@@ -53,6 +53,8 @@ githubie logs
 ```
 
 Startup toggles affect the next sign-in and persist independently of the current host's lifetime. Stopping/restarting does not change the preference. A stale sign-in entry is reconciled with the saved preference before starting business services. The tray offers the same startup toggle and restart. Logoff cancels the host and owned dialogs, with a bounded shutdown.
+
+Startup uses the task `Githubie.UserHost-<user SID>` in the Task Scheduler root folder. It runs at the current user's logon with normal privileges and does not depend on Explorer. The HKCU `Run` value `Githubie.UserHost` from 2.2.7.0 and earlier is moved to the task during user setup, the next automatic start or an ON/OFF change, and is deleted only after the task has been read back. Disabling the task in Task Scheduler counts as startup OFF. Before returning to 2.2.7.0 or earlier, run `githubie autostart off` to avoid a double start.
 
 ### Tray Server menu
 
@@ -136,7 +138,7 @@ Deployment acceptance includes fresh install, upgrade/repair preserving OFF, alt
 
 Only `<install-root>\config\githubie.json` is read and written. The `user_host` object contains `moyai_integration` (false), `direct_unrestricted` (false) and `autostart_enabled` (true); parentheses show omitted-field defaults. `direct_unrestricted=true` requires `moyai_integration=true`. Legacy mode flags may only repeat enabled JSON values. Old per-profile `githubie.json`, `host.json` and `startup.json` are ignored and never recreated or automatically merged.
 
-The shared startup preference applies to the current user's HKCU during setup/logon. Toggling it requires write permission to the canonical file and preserves other JSON settings; write/readback failure restores the previous HKCU entry. Other users apply the preference on their next setup/logon. MSI installs default JSON only when absent and preserves existing settings on upgrade/uninstall. Inspect the canonical file before cutover: old 1.x readers do not understand the new `user_host` property. Do not overwrite an existing operational file with the example. See [ADR0041](docs/adr/0041-single-canonical-configuration.md). Profile identity, connection and database files are runtime data, not alternate configuration.
+The shared startup preference applies to the current user's logon task (`Githubie.UserHost-<user SID>` in Task Scheduler) during setup/logon. Toggling it requires write permission to the canonical file and preserves other JSON settings; write/readback failure restores the previous task. Other users apply the preference on their next setup/logon. MSI installs default JSON only when absent and preserves existing settings on upgrade/uninstall. Inspect the canonical file before cutover: old 1.x readers do not understand the new `user_host` property. Do not overwrite an existing operational file with the example. See [ADR0041](docs/adr/0041-single-canonical-configuration.md) and [ADR0055](docs/adr/0055-logon-task-autostart.md). Profile identity, connection and database files are runtime data, not alternate configuration.
 
 ## Windows owner authentication (candidate 2.1.0.0)
 
