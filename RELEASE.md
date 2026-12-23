@@ -9,7 +9,7 @@
   - The old entry is moved automatically during user setup, the next automatic start or an ON/OFF change. It is deleted only after the task has been read back. The saved ON/OFF choice is unchanged.
   - Before returning to 2.2.7.0 or earlier, run `githubie autostart off` to avoid a double start.
 - This MSI is unsigned. Startup auto-update does not apply it; install the MSI manually to update.
-- Not released yet.
+- Validation: 1,196 automated tests; all passed except one integration test that uses real git, which passed when rerun by itself. This change does not touch git operations. On Windows, an upgrade from 2.2.7.0 moved the old entry to the task and kept the configuration unchanged, and the host started from the task. Startup at an actual sign-in has not been checked yet.
 
 ## 2.2.7.0
 
