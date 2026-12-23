@@ -281,8 +281,8 @@ public sealed class CurrentBranchCommitTests
         public async Task<string> Git(params string[] arguments)
         {
             var result = await new ProcessExecutor().ExecuteAsync(Root, "git", arguments,
-                GitEnvironmentSanitizer.BuildBaseEnvironment(), TestGitTimeout.Value, TestContext.Current.CancellationToken);
-            result.IsSuccess.Should().BeTrue(result.StandardError);
+                GitEnvironmentSanitizer.BuildBaseEnvironment(), TestGitTimeout.For(arguments), TestContext.Current.CancellationToken);
+            result.IsSuccess.Should().BeTrue("{0}", TestGitTimeout.Describe(arguments, result));
             return result.StandardOutput.Trim();
         }
         public void Dispose()

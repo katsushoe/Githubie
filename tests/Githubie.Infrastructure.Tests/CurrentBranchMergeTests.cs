@@ -18,6 +18,7 @@ public sealed class CurrentBranchMergeTests
     public async Task CleanMerge_CreatesMergeCommitWithBothParents_AndDoesNotPush()
     {
         using var repo = await Fixture.CreateDivergedAsync(conflict: false);
+        await repo.PublishAsync();
         var remoteBefore = await repo.Git("ls-remote", "origin");
 
         var result = await repo.Gateway().MergeAsync(Id, "develop", repo.DevelopHead, GitMergeSourceKind.Branch, "main",
@@ -252,6 +253,7 @@ public sealed class CurrentBranchMergeTests
     public async Task RemoteTrackingBranchAndTagSources_AreResolvedOnlyAsExplicitlySpecified()
     {
         using var repo = await Fixture.CreateDivergedAsync(conflict: false);
+        await repo.PublishAsync();
         await repo.Git("fetch", "origin");
         await repo.Git("tag", "v-main", "main");
 
@@ -360,7 +362,6 @@ public sealed class CurrentBranchMergeTests
             else await fixture.Commit("main", ("main.txt", "main\n"));
             fixture.MainHead = await fixture.Git("rev-parse", "HEAD");
             await fixture.Git("switch", "develop");
-            await fixture.Git("push", "origin", "develop", "main");
             return fixture;
         }
 
@@ -376,9 +377,14 @@ public sealed class CurrentBranchMergeTests
             await fixture.Commit("main", ("main.txt", "main\n"));
             fixture.MainHead = await fixture.Git("rev-parse", "HEAD");
             await fixture.Git("switch", "develop");
-            await fixture.Git("push", "origin", "develop", "main");
             return fixture;
         }
+
+        /// <summary>
+        /// リモートの状態を検証するテストだけで呼び、両branchをbareリポジトリへpushします。
+        /// pushはsh・receive-pack等を順に起動して他のgit操作より大幅に遅いため、準備処理には含めません。
+        /// </summary>
+        public Task PublishAsync() => Git("push", "origin", "develop", "main");
 
         /// <summary>HEAD・branch ref・index・作業ツリーの状態を比較可能な文字列で返します。</summary>
         public async Task<string> SnapshotAsync()
@@ -423,8 +429,8 @@ public sealed class CurrentBranchMergeTests
         private static async Task<string> Run(string directory, params string[] arguments)
         {
             var result = await new ProcessExecutor().ExecuteAsync(directory, "git", arguments,
-                GitEnvironmentSanitizer.BuildBaseEnvironment(), TestGitTimeout.Value, TestContext.Current.CancellationToken);
-            result.IsSuccess.Should().BeTrue(result.StandardError);
+                GitEnvironmentSanitizer.BuildBaseEnvironment(), TestGitTimeout.For(arguments), TestContext.Current.CancellationToken);
+            result.IsSuccess.Should().BeTrue("{0}", TestGitTimeout.Describe(arguments, result));
             return result.StandardOutput.Trim();
         }
 

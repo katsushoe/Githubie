@@ -1,3 +1,5 @@
+using Githubie.Application.Git;
+
 namespace Githubie.Infrastructure.Tests;
 
 /// <summary>
@@ -8,4 +10,15 @@ namespace Githubie.Infrastructure.Tests;
 internal static class TestGitTimeout
 {
     public static readonly TimeSpan Value = TimeSpan.FromSeconds(60);
+
+    /// <summary>リモートとやり取りするgitの打ち切り時間です。製品側の通信操作（GitCommandClientの120秒）と同じです。</summary>
+    public static readonly TimeSpan Network = TimeSpan.FromSeconds(120);
+
+    /// <summary>実行するgitコマンドに応じた打ち切り時間を返します。</summary>
+    public static TimeSpan For(IReadOnlyList<string> arguments) =>
+        arguments.Count > 0 && arguments[0] is ("push" or "fetch" or "ls-remote") ? Network : Value;
+
+    /// <summary>失敗したgitコマンド・失敗種別・終了コード・標準エラーを、テストの失敗メッセージ用に整形します。</summary>
+    public static string Describe(IReadOnlyList<string> arguments, GitCommandResult result) =>
+        $"git {string.Join(' ', arguments)} should succeed (failure: {result.Failure}, exit: {result.ExitCode}, limit: {For(arguments).TotalSeconds}s, stderr: {result.StandardError})";
 }
