@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$DisplayVersion = '2.2.7.0',
+    [string]$DisplayVersion = '2.2.8.0',
     [string]$RuntimeIdentifier = 'win-x64',
     [switch]$NoRestore,
     [string]$PublishedBinDirectory

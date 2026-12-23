@@ -58,3 +58,4 @@ ADRs are written in English. Public guides are maintained in English with Japane
 | [0052](0052-utf8-stdio-and-explicit-release-tags.md) | UTF-8 stdio bridge with JSON-RPC parse errors; release PATCHes always send the tag and retag only to existing allowed tags |
 | [0053](0053-delete-github-placeholder-tags.md) | `github_tag_delete` also accepts GitHub placeholder tags `untagged-<20 hex>` not used by a published release |
 | [0054](0054-tray-icon-status-lamp.md) | Bottom-right server-state lamp on the tray icon, shared colors with Itoguruma/Moyai/Kotodama and state tooltip |
+| [0055](0055-logon-task-autostart.md) | Sign-in startup through a per-user Task Scheduler logon task instead of the HKCU Run entry |

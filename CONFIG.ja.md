@@ -107,7 +107,7 @@ Tokenは`githubie.json`に含めない。`githubie.exe auth set <repository-id>`
 
 `user_host.startup_update_enabled`（省略時true）は、MSIで導入した対話型ホストの起動時に、署名付きの新しい安定版を自動で適用する設定です。タスクトレイの設定画面で変更できます。
 
-共有の自動起動設定は、setup/logon時に現在ユーザーのHKCUへ反映します。ON/OFF変更には正本ファイルの書込権限が必要です。他のJSON設定は保持し、保存・読戻し失敗時はHKCUを元に戻します。他ユーザーは次のsetup/logon時に反映します。MSIは正本がない場合だけ初期JSONを作り、更新・アンインストール時も既存内容を保持します。旧1.x読込処理は新しい `user_host` を認識しないため、実機切替時に確認してください。既存正本をサンプルで上書きしないでください。判断の正本は[ADR0041](docs/adr/0041-single-canonical-configuration.md)です。識別・接続・DBファイルは実行データであり、別の本体設定ではありません。
+共有の自動起動設定は、setup/logon時に現在ユーザーのログオンタスク（タスクスケジューラの `Githubie.UserHost-<ユーザーSID>`）へ反映します。ON/OFF変更には正本ファイルの書込権限が必要です。他のJSON設定は保持し、保存・読戻し失敗時はタスクを元に戻します。他ユーザーは次のsetup/logon時に反映します。MSIは正本がない場合だけ初期JSONを作り、更新・アンインストール時も既存内容を保持します。旧1.x読込処理は新しい `user_host` を認識しないため、実機切替時に確認してください。既存正本をサンプルで上書きしないでください。判断の正本は[ADR0041](docs/adr/0041-single-canonical-configuration.md)と[ADR0055](docs/adr/0055-logon-task-autostart.md)です。識別・接続・DBファイルは実行データであり、別の本体設定ではありません。
 
 ## 同一Windowsユーザー認証（候補2.1.0.0）
 

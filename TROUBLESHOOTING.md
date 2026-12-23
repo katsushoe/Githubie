@@ -6,6 +6,8 @@
 
 Use the [canonical user-host guide](USER_HOST.md) for 2.0 installation, paths, CLI/MCP registration, startup, security, uninstall and recovery. Binaries stay in `C:\Githubie`; mutable data is per user. Old Service settings/tokens are not imported: re-register repositories and credentials. `configure codex|claude` registers a credential-free stdio command.
 
+If the tray does not appear after sign-in, run `githubie host status` and `githubie autostart status`. Start the host with `githubie host start`; if startup is `disabled`, run `githubie autostart on`. Up to 2.2.7.0 startup used the HKCU `Run` entry, which Windows skips when Explorer crashes during sign-in. Later versions use the Task Scheduler task `Githubie.UserHost-<user SID>`; its last run time and result are shown in Task Scheduler.
+
 ## 1.x reference and recovery
 
 The following Service paths, direct token input and installation procedures describe 1.x. The 2.0 guide above takes precedence. Unchanged typed MCP tool argument/result schemas still apply to 2.0. Historical acceptance statements apply only to their stated versions.
